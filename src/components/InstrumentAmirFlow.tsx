@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { playMechanicalTick } from "../lib/audioFoley";
 import {
   AMIRFLOW_METRICS,
@@ -7,8 +7,9 @@ import {
   type GateMode,
   type UiaTargetRef,
 } from "../lib/instruments";
-import { IconMic, IconShieldCheck } from "./Icons";
-import { PatternSchematic } from "./PatternSchematic";
+import { IconLock, IconMic, IconShieldCheck } from "./Icons";
+import { PatternSchematicPanel, PatternSchematicTrigger } from "./PatternSchematic";
+import { SpringSegmentedControl } from "./SpringSegmentedControl";
 
 interface InstrumentAmirFlowProps {
   soundEnabled: boolean;
@@ -18,16 +19,21 @@ export function InstrumentAmirFlow({ soundEnabled }: InstrumentAmirFlowProps) {
   const [mode, setMode] = useState<GateMode>("gate");
   const [stage, setStage] = useState<AmirFlowStage>(2);
   const [targetRef, setTargetRef] = useState<UiaTargetRef>("edit_04");
-  const [capsulePos, setCapsulePos] = useState({ x: 24, y: 20 });
+  const [capsulePos, setCapsulePos] = useState({ x: 16, y: 4 });
+  const [schematicOpen, setSchematicOpen] = useState(false);
+
   const dragRef = useRef<{
     active: boolean;
+    moved: boolean;
     startX: number;
     startY: number;
     originX: number;
     originY: number;
-  }>({ active: false, startX: 0, startY: 0, originX: 24, originY: 20 });
+  }>({ active: false, moved: false, startX: 0, startY: 0, originX: 16, originY: 4 });
+
   const stageAreaRef = useRef<HTMLDivElement | null>(null);
   const waveCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const lastTargetRef = useRef<UiaTargetRef>("edit_04");
 
   const flow = evaluateAmirFlowStep(mode, stage, targetRef);
 
@@ -50,25 +56,30 @@ export function InstrumentAmirFlow({ soundEnabled }: InstrumentAmirFlowProps) {
       const h = canvas.height;
       ctx.clearRect(0, 0, w, h);
 
-      const bars = 24;
-      const barW = 4;
+      const bars = 12;
+      const barW = 2.5;
       const gap = (w - bars * barW) / (bars - 1);
 
       for (let i = 0; i < bars; i++) {
         const amp =
           mode === "gate"
-            ? 0.28 + 0.68 * Math.abs(Math.sin(phase * 1.4 + i * 0.45))
-            : 0.22 + 0.25 * Math.abs(Math.cos(phase + i * 0.3));
-        const bh = Math.max(4, Math.round(amp * (h - 6)));
+            ? 0.25 + 0.7 * Math.abs(Math.sin(phase * 1.5 + i * 0.55))
+            : 0.2 + 0.28 * Math.abs(Math.cos(phase + i * 0.4));
+        const bh = Math.max(3, Math.round(amp * (h - 4)));
         const x = i * (barW + gap);
         const y = Math.round((h - bh) / 2);
-        ctx.fillStyle = i >= 6 && i <= 15 && stage >= 1 && mode === "gate" ? "#C94B35" : "#F2EEE3";
+        ctx.fillStyle =
+          targetRef === "pwd_01" && mode === "gate"
+            ? "#F87171"
+            : i >= 3 && i <= 8 && stage >= 1 && mode === "gate"
+              ? "#34D399"
+              : "#F3F4F6";
         ctx.fillRect(x, y, barW, bh);
       }
     };
 
     const tick = () => {
-      phase += 0.08;
+      phase += 0.085;
       renderWave();
       rafId = window.requestAnimationFrame(tick);
     };
@@ -78,16 +89,28 @@ export function InstrumentAmirFlow({ soundEnabled }: InstrumentAmirFlowProps) {
       rafId = window.requestAnimationFrame(tick);
     }
     return () => window.cancelAnimationFrame(rafId);
-  }, [mode, stage]);
+  }, [mode, stage, targetRef]);
 
   const clampCapsulePos = (nextX: number, nextY: number) => {
     const area = stageAreaRef.current;
-    const maxX = area ? Math.max(8, area.clientWidth - 260) : 180;
-    const maxY = area ? Math.max(8, area.clientHeight - 76) : 56;
+    const maxX = area ? Math.max(4, area.clientWidth - 104) : 200;
+    const maxY = area ? Math.max(4, area.clientHeight - 38) : 140;
     return {
-      x: Math.min(maxX, Math.max(8, Math.round(nextX))),
-      y: Math.min(maxY, Math.max(8, Math.round(nextY))),
+      x: Math.min(maxX, Math.max(4, Math.round(nextX))),
+      y: Math.min(maxY, Math.max(4, Math.round(nextY))),
     };
+  };
+
+  const syncTargetFromPosition = (posX: number) => {
+    const area = stageAreaRef.current;
+    if (!area || area.clientWidth <= 0) return;
+    const center = posX + 48;
+    const nextTarget: UiaTargetRef = center > area.clientWidth * 0.5 ? "pwd_01" : "edit_04";
+    if (nextTarget !== lastTargetRef.current) {
+      lastTargetRef.current = nextTarget;
+      setTargetRef(nextTarget);
+      playMechanicalTick(nextTarget === "pwd_01" ? "veto" : "snap", soundEnabled);
+    }
   };
 
   useEffect(() => {
@@ -109,127 +132,132 @@ export function InstrumentAmirFlow({ soundEnabled }: InstrumentAmirFlowProps) {
     };
   }, []);
 
+  const snapToWindow = (target: UiaTargetRef) => {
+    const area = stageAreaRef.current;
+    const width = area?.clientWidth ?? 640;
+    const targetX = target === "edit_04" ? 24 : Math.max(24, width - 140);
+    lastTargetRef.current = target;
+    setTargetRef(target);
+    setCapsulePos((prev) => clampCapsulePos(targetX, prev.y));
+    playMechanicalTick(target === "pwd_01" ? "veto" : "snap", soundEnabled);
+  };
+
+  const handleCapsulePointerDown = (e: PointerEvent<HTMLButtonElement>) => {
+    try {
+      stageAreaRef.current?.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic capture failures.
+    }
+    dragRef.current = {
+      active: true,
+      moved: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: capsulePos.x,
+      originY: capsulePos.y,
+    };
+    playMechanicalTick("click", soundEnabled);
+  };
+
+  const handleStagePointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current.active) return;
+    if (e.pointerType === "mouse" && (e.buttons & 1) === 0) {
+      dragRef.current.active = false;
+      return;
+    }
+    const dx = e.clientX - dragRef.current.startX;
+    const dy = e.clientY - dragRef.current.startY;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+      dragRef.current.moved = true;
+    }
+    const nextPos = clampCapsulePos(dragRef.current.originX + dx, dragRef.current.originY + dy);
+    setCapsulePos(nextPos);
+    syncTargetFromPosition(nextPos.x);
+  };
+
+  const handleCapsuleKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const step = 24;
+    let nextPos: { x: number; y: number } | null = null;
+    if (e.key === "ArrowRight") {
+      nextPos = clampCapsulePos(capsulePos.x + step, capsulePos.y);
+    } else if (e.key === "ArrowLeft") {
+      nextPos = clampCapsulePos(capsulePos.x - step, capsulePos.y);
+    } else if (e.key === "ArrowDown") {
+      nextPos = clampCapsulePos(capsulePos.x, capsulePos.y + step);
+    } else if (e.key === "ArrowUp") {
+      nextPos = clampCapsulePos(capsulePos.x, capsulePos.y - step);
+    }
+    if (nextPos) {
+      e.preventDefault();
+      setCapsulePos(nextPos);
+      syncTargetFromPosition(nextPos.x);
+    }
+  };
+
   return (
     <section
       id="instrument-04"
       aria-labelledby="heading-instrument-04"
-      className="crop-frame rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 md:p-6"
+      className="spine-crosshair border-b border-[var(--border-hairline)] px-4 py-7 sm:px-8 sm:py-9"
     >
-      <span className="crop-mark crop-tl" aria-hidden="true" />
-      <span className="crop-mark crop-tr" aria-hidden="true" />
-      <span className="crop-mark crop-bl" aria-hidden="true" />
-      <span className="crop-mark crop-br" aria-hidden="true" />
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="min-w-0 space-y-4 lg:col-span-5">
-          <div>
-            <div className="font-mono text-xs uppercase tracking-widest text-[var(--accent-brass-text)]">
-              04 / AmirFlow &amp; Headless Windows 11 UIA
-            </div>
-            <h2
-              id="heading-instrument-04"
-              className="font-display mt-1 mb-0 text-2xl leading-tight text-[var(--ink-primary)]"
-            >
-              10 ms bilingual code-switch capsule &amp; UIA tree guard
-            </h2>
-          </div>
-
-          <p className="m-0 text-sm text-[var(--ink-secondary)]">
-            Native Rust + Tauri v2 desktop binary under {AMIRFLOW_METRICS.footprintCapMb} MB (
-            {AMIRFLOW_METRICS.installerMb} MB installer, {AMIRFLOW_METRICS.portableMb} MB portable,{" "}
-            {AMIRFLOW_METRICS.idleRamMb} MB RAM, {AMIRFLOW_METRICS.rustTestsPassed}/
-            {AMIRFLOW_METRICS.rustTestsTotal} Rust unit tests). Restores mixed Egyptian Arabic and
-            English speech via {AMIRFLOW_METRICS.alignmentMs} ms Cohere forced alignment and
-            targets Windows 11 controls via {AMIRFLOW_METRICS.uiaProbeMs} ms UIA tree lookups with
-            zero mouse hijacking.
-          </p>
-
-          {/* [Naive LLM | Deterministic Gate] Switch */}
-          <div
-            role="group"
-            aria-label="AmirFlow pipeline mode"
-            className="grid grid-cols-2 gap-2 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] p-1.5"
+      {/* Minimal Editorial Top Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="font-mono text-xs font-semibold text-[var(--ink-tertiary)]">04</span>
+          <h2
+            id="heading-instrument-04"
+            className="m-0 text-lg font-semibold tracking-[-0.02em] text-[var(--ink-primary)] sm:text-xl"
           >
-            <button
-              type="button"
-              aria-pressed={mode === "naive"}
-              onClick={() => {
-                playMechanicalTick("veto", soundEnabled);
-                setMode("naive");
-              }}
-              className={`min-h-[40px] rounded-[6px] px-3 py-2 font-mono text-xs font-medium ${
-                mode === "naive"
-                  ? "bg-[var(--vault-bg)] text-[var(--vault-ink)]"
-                  : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-              }`}
-            >
-              Naive LLM
-            </button>
-            <button
-              type="button"
-              aria-pressed={mode === "gate"}
-              onClick={() => {
-                playMechanicalTick("snap", soundEnabled);
-                setMode("gate");
-              }}
-              className={`min-h-[40px] rounded-[6px] px-3 py-2 font-mono text-xs font-semibold ${
-                mode === "gate"
-                  ? "bg-[#C94B35] text-[#FAF8F3]"
-                  : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-              }`}
-            >
-              Deterministic Gate
-            </button>
-          </div>
-
-          {/* 3-Step Forced Alignment Stepper */}
-          <div className="grid grid-cols-3 gap-2">
-            {([0, 1, 2] as const).map((s) => {
-              const titles = ["0: Raw ASR", "1: 10 ms Align", "2: Code-Switch"];
-              return (
-                <button
-                  key={s}
-                  type="button"
-                  disabled={mode === "naive"}
-                  aria-pressed={mode === "gate" && stage === s}
-                  onClick={() => {
-                    playMechanicalTick("snap", soundEnabled);
-                    setStage(s);
-                  }}
-                  className={`min-h-[38px] rounded-[6px] border px-2.5 py-2 font-mono text-[11px] font-medium ${
-                    mode === "naive"
-                      ? "cursor-not-allowed border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-secondary)] opacity-60"
-                      : stage === s
-                        ? "border-[#C94B35] bg-[#C94B35] text-[#FAF8F3]"
-                        : "border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-primary)]"
-                  }`}
-                >
-                  {titles[s]}
-                </button>
-              );
-            })}
-          </div>
-
-          <PatternSchematic kind="amirflow" soundEnabled={soundEnabled} />
+            AmirFlow
+          </h2>
+          <span className="font-mono text-[11px] text-[var(--ink-secondary)]">
+            Rust + Tauri v2 · Headless Windows 11 UIA
+          </span>
         </div>
 
-        {/* Right Interactive Workbench: Pointer-Draggable Capsule + RTL BiDi + UIA Ref Tree */}
-        <div className="min-w-0 space-y-3 lg:col-span-7">
-          {/* Draggable Hardware Pill Arena */}
+        <div className="flex flex-wrap items-center gap-2">
+          <SpringSegmentedControl
+            size="sm"
+            ariaLabel="AmirFlow pipeline mode"
+            value={mode}
+            options={[
+              { value: "naive", label: "Naive LLM" },
+              { value: "gate", label: "Deterministic Gate" },
+            ]}
+            onChange={(next) => {
+              playMechanicalTick(next === "naive" ? "veto" : "snap", soundEnabled);
+              setMode(next);
+            }}
+          />
+          <PatternSchematicTrigger
+            open={schematicOpen}
+            onToggle={() => setSchematicOpen((o) => !o)}
+            soundEnabled={soundEnabled}
+          />
+        </div>
+      </div>
+
+      <p data-intro-copy="true" className="mt-2.5 mb-0 max-w-[68ch] text-sm text-[var(--ink-secondary)]">
+        Native Rust desktop voice capsule combining 10 ms bilingual forced alignment with 21 ms
+        headless Windows 11 UIA guards.
+      </p>
+
+      {schematicOpen ? <PatternSchematicPanel kind="amirflow" /> : null}
+
+      {/* Full-Width Two-Window Miniature Desktop Stage */}
+      <div className="mt-5 overflow-hidden rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
+        {/* Desktop Workspace Canvas with Floating Draggable Capsule */}
+        <div className="blueprint-dot-bg p-4">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-[var(--ink-secondary)]">
+            <span>Drag voice capsule across desktop windows (or use arrow keys)</span>
+            <span data-numeric-readout="true" className="tabular-nums">
+              pos ({capsulePos.x}, {capsulePos.y}) · target @{targetRef}
+            </span>
+          </div>
+
           <div
             ref={stageAreaRef}
-            onPointerMove={(e) => {
-              if (!dragRef.current.active) return;
-              if (e.pointerType === "mouse" && (e.buttons & 1) === 0) {
-                dragRef.current.active = false;
-                return;
-              }
-              const dx = e.clientX - dragRef.current.startX;
-              const dy = e.clientY - dragRef.current.startY;
-              setCapsulePos(
-                clampCapsulePos(dragRef.current.originX + dx, dragRef.current.originY + dy),
-              );
-            }}
+            onPointerMove={handleStagePointerMove}
             onPointerUp={(e) => {
               dragRef.current.active = false;
               try {
@@ -237,143 +265,194 @@ export function InstrumentAmirFlow({ soundEnabled }: InstrumentAmirFlowProps) {
                   e.currentTarget.releasePointerCapture(e.pointerId);
                 }
               } catch {
-                // Ignore synthetic pointer release errors.
+                // Ignore synthetic release errors.
               }
             }}
             onPointerCancel={() => {
               dragRef.current.active = false;
             }}
-            className="relative h-[138px] w-full overflow-hidden rounded-[8px] border border-[rgba(242,238,227,0.16)] bg-[#17201F] p-3"
+            className="relative pt-11"
           >
-            <div className="font-mono text-[10px] uppercase tracking-wider text-[#B0B8B5]">
-              Drag capsule (pointer or arrow keys) | pos ({capsulePos.x}, {capsulePos.y})
-            </div>
-
+            {/* Floating 100x32 Matte Hardware Voice Capsule */}
             <button
               type="button"
               data-testid="amirflow-capsule"
-              aria-label="Draggable AmirFlow voice capsule. Use pointer drag or arrow keys to reposition."
+              aria-label="Draggable AmirFlow voice capsule. Drag over windows or use arrow keys to target controls."
               style={{
                 transform: `translate3d(${capsulePos.x}px, ${capsulePos.y}px, 0)`,
                 touchAction: "none",
               }}
-              onPointerDown={(e) => {
-                try {
-                  stageAreaRef.current?.setPointerCapture(e.pointerId);
-                } catch {
-                  // Ignore synthetic pointer capture errors.
-                }
-                dragRef.current = {
-                  active: true,
-                  startX: e.clientX,
-                  startY: e.clientY,
-                  originX: capsulePos.x,
-                  originY: capsulePos.y,
-                };
-                playMechanicalTick("click", soundEnabled);
-              }}
-              onKeyDown={(e) => {
-                const step = 12;
-                if (e.key === "ArrowRight") {
-                  e.preventDefault();
-                  setCapsulePos((p) => clampCapsulePos(p.x + step, p.y));
-                } else if (e.key === "ArrowLeft") {
-                  e.preventDefault();
-                  setCapsulePos((p) => clampCapsulePos(p.x - step, p.y));
-                } else if (e.key === "ArrowDown") {
-                  e.preventDefault();
-                  setCapsulePos((p) => clampCapsulePos(p.x, p.y + step));
-                } else if (e.key === "ArrowUp") {
-                  e.preventDefault();
-                  setCapsulePos((p) => clampCapsulePos(p.x, p.y - step));
+              onPointerDown={handleCapsulePointerDown}
+              onClick={() => {
+                if (!dragRef.current.moved && targetRef === "edit_04" && mode === "gate") {
+                  setStage((prev) => (prev === 2 ? 0 : ((prev + 1) as AmirFlowStage)));
                 }
               }}
-              className="absolute top-6 left-0 grid min-h-[46px] cursor-grab grid-cols-[auto_auto_auto] items-center gap-3 rounded-[8px] border border-[rgba(242,238,227,0.28)] bg-[#141C1B] px-3.5 py-2 text-[#F2EEE3] active:cursor-grabbing"
+              onKeyDown={handleCapsuleKeyDown}
+              className="absolute top-0 left-0 z-20 inline-flex h-[32px] w-[100px] cursor-grab items-center justify-between gap-1.5 rounded-full border border-[rgba(255,255,255,0.22)] bg-[#111316] px-2.5 text-[#F3F4F6] shadow-md active:cursor-grabbing"
             >
-              <span className="text-[#F0715B]">
-                <IconMic />
-              </span>
+              <IconMic
+                className={`h-3.5 w-3.5 shrink-0 ${
+                  targetRef === "pwd_01" && mode === "gate" ? "text-[#F87171]" : "text-[#34D399]"
+                }`}
+              />
               <canvas
                 ref={waveCanvasRef}
-                width={136}
-                height={26}
+                width={56}
+                height={18}
                 aria-hidden="true"
-                className="h-[26px] w-[136px]"
+                className="h-[18px] w-[56px]"
               />
-              <span className="font-mono text-[10px] font-semibold text-[#10B981]">
-                16 kHz
-              </span>
             </button>
-          </div>
 
-          {/* Arabic BiDi Code-Switch Output Box */}
-          <div className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] p-4">
-            <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-secondary)]">
-              {flow.stageLabel}
-            </div>
+            {/* Two Miniature Desktop Windows Side by Side */}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {/* Window A: Bilingual Note (@ref:edit_04) */}
             <div
-              dir="rtl"
-              lang="ar"
-              data-testid="amirflow-bidi-output"
-              className="font-arabic mt-2 rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3 text-lg font-medium text-[var(--ink-primary)]"
+              className={`overflow-hidden rounded-[10px] border bg-[var(--bg-surface)] transition-colors ${
+                targetRef === "edit_04"
+                  ? "border-[var(--border-strong)] shadow-sm"
+                  : "border-[var(--border-hairline)] opacity-85"
+              }`}
             >
-              {flow.arabicLead}{" "}
-              {flow.latinTerm1 ? <bdi dir="ltr">{flow.latinTerm1}</bdi> : null}{" "}
-              {flow.arabicMid}{" "}
-              {flow.latinTerm2 ? <bdi dir="ltr">{flow.latinTerm2}</bdi> : null}
-            </div>
-            <p className="mt-2 mb-0 font-mono text-xs text-[var(--ink-secondary)]">
-              {flow.spansSummary}
-            </p>
-          </div>
+              <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex gap-1" aria-hidden="true">
+                    <span className="h-2 w-2 rounded-full bg-[var(--border-strong)]" />
+                    <span className="h-2 w-2 rounded-full bg-[var(--border-strong)]" />
+                  </span>
+                  <span className="font-mono text-[11px] font-medium text-[var(--ink-primary)]">
+                    Bilingual Note · @ref:edit_04
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  aria-pressed={targetRef === "edit_04"}
+                  onClick={() => snapToWindow("edit_04")}
+                  className={`min-h-[26px] rounded-[5px] border px-2 font-mono text-[10px] font-medium ${
+                    targetRef === "edit_04"
+                      ? "border-[var(--control-active-bg)] bg-[var(--control-active-bg)] text-[var(--control-active-ink)]"
+                      : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]"
+                  }`}
+                >
+                  Target
+                </button>
+              </div>
 
-          {/* Headless Windows 11 UIA Target Inspector */}
-          <div className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] p-4">
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                aria-pressed={targetRef === "edit_04"}
-                onClick={() => {
-                  playMechanicalTick("snap", soundEnabled);
-                  setTargetRef("edit_04");
-                }}
-                className={`min-h-[40px] rounded-[6px] border px-3 py-2 font-mono text-xs font-medium ${
-                  targetRef === "edit_04"
-                    ? "border-[#10B981] bg-[#17201F] text-[#10B981]"
-                    : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)]"
-                }`}
-              >
-                Target @ref:edit_04 (Editable)
-              </button>
-              <button
-                type="button"
-                aria-pressed={targetRef === "pwd_01"}
-                onClick={() => {
-                  playMechanicalTick("veto", soundEnabled);
-                  setTargetRef("pwd_01");
-                }}
-                className={`min-h-[40px] rounded-[6px] border px-3 py-2 font-mono text-xs font-medium ${
-                  targetRef === "pwd_01"
-                    ? "border-[#C94B35] bg-[#C94B35] text-[#FAF8F3]"
-                    : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)]"
-                }`}
-              >
-                Target @ref:pwd_01 (IsPassword)
-              </button>
+              <div className="p-3.5">
+                <div className="mb-2 flex flex-wrap gap-1">
+                  {([0, 1, 2] as const).map((s) => {
+                    const labels = ["0: Raw ASR", "1: 10 ms Align", "2: BiDi Restore"] as const;
+                    return (
+                      <button
+                        key={s}
+                        type="button"
+                        disabled={mode === "naive"}
+                        aria-pressed={mode === "gate" && stage === s}
+                        onClick={() => {
+                          playMechanicalTick("snap", soundEnabled);
+                          setStage(s);
+                        }}
+                        className={`min-h-[28px] rounded-[5px] border px-2 font-mono text-[10px] font-medium ${
+                          mode === "naive"
+                            ? "cursor-not-allowed border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-secondary)] opacity-55"
+                            : stage === s
+                              ? "border-[var(--control-active-bg)] bg-[var(--control-active-bg)] text-[var(--control-active-ink)]"
+                              : "border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-primary)]"
+                        }`}
+                      >
+                        {labels[s]}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div
+                  dir="rtl"
+                  lang="ar"
+                  data-testid="amirflow-bidi-output"
+                  className="font-arabic rounded-[7px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-base font-medium text-[var(--ink-primary)]"
+                >
+                  {flow.arabicLead}{" "}
+                  {flow.latinTerm1 ? <bdi dir="ltr">{flow.latinTerm1}</bdi> : null}{" "}
+                  {flow.arabicMid}{" "}
+                  {flow.latinTerm2 ? <bdi dir="ltr">{flow.latinTerm2}</bdi> : null}
+                </div>
+
+                <div className="mt-2 font-mono text-[11px] text-[var(--ink-secondary)]">
+                  {flow.spansSummary}
+                </div>
+              </div>
             </div>
-            <div className="mt-2.5 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-xs">
-              <span
-                className={
-                  flow.uiaAction === "PASTE_TEXT"
-                    ? "text-[var(--accent-emerald-text)]"
-                    : "text-[#C94B35]"
-                }
-              >
-                <IconShieldCheck />
-              </span>
-              <span className="text-[var(--ink-primary)]">{flow.uiaNote}</span>
+
+            {/* Window B: Credential Field (@ref:pwd_01) */}
+            <div
+              className={`overflow-hidden rounded-[10px] border bg-[var(--bg-surface)] transition-colors ${
+                targetRef === "pwd_01"
+                  ? "border-[var(--signal-crimson-border)] shadow-sm"
+                  : "border-[var(--border-hairline)] opacity-85"
+              }`}
+            >
+              <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <IconLock className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
+                  <span className="font-mono text-[11px] font-medium text-[var(--ink-primary)]">
+                    Credential Field · @ref:pwd_01
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  aria-pressed={targetRef === "pwd_01"}
+                  onClick={() => snapToWindow("pwd_01")}
+                  className={`min-h-[26px] rounded-[5px] border px-2 font-mono text-[10px] font-medium ${
+                    targetRef === "pwd_01"
+                      ? "border-[var(--signal-crimson-border)] bg-[var(--signal-crimson-bg)] text-[var(--signal-crimson)]"
+                      : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]"
+                  }`}
+                >
+                  Test Shield
+                </button>
+              </div>
+
+              <div className="space-y-2.5 p-3.5">
+                <div className="rounded-[7px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--ink-secondary)]">
+                  <div className="text-[10px] uppercase tracking-wider">
+                    UIA Property: IsPassword=true
+                  </div>
+                  <div className="mt-1 tracking-widest text-[var(--ink-primary)]">
+                    ••••••••••••
+                  </div>
+                </div>
+
+                <div
+                  className={`grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-[7px] border px-3 py-2 font-mono text-[11px] ${
+                    flow.uiaAction === "PASTE_TEXT"
+                      ? "border-[var(--border-hairline)] bg-[var(--signal-emerald-bg)] text-[var(--signal-emerald)]"
+                      : "border-[var(--signal-crimson-border)] bg-[var(--signal-crimson-bg)] text-[var(--signal-crimson)]"
+                  }`}
+                >
+                  <IconShieldCheck className="h-4 w-4 shrink-0" />
+                  <span>{flow.uiaNote}</span>
+                </div>
+              </div>
             </div>
           </div>
+          </div>
+        </div>
+
+        {/* Bottom Desktop Status Rail */}
+        <div
+          data-numeric-readout="true"
+          className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] bg-[var(--bg-well)] px-4 py-2.5 font-mono text-[11px] tabular-nums text-[var(--ink-secondary)]"
+        >
+          <span>
+            &lt; {AMIRFLOW_METRICS.footprintCapMb} MB Rust binary ({AMIRFLOW_METRICS.installerMb} MB
+            setup / {AMIRFLOW_METRICS.portableMb} MB portable) · {AMIRFLOW_METRICS.idleRamMb} MB RAM
+          </span>
+          <span>
+            {AMIRFLOW_METRICS.alignmentMs} ms Cohere align · {AMIRFLOW_METRICS.uiaProbeMs} ms UIA ·{" "}
+            {AMIRFLOW_METRICS.rustTestsPassed}/{AMIRFLOW_METRICS.rustTestsTotal} Rust tests
+          </span>
         </div>
       </div>
     </section>

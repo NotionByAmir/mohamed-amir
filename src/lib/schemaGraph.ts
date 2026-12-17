@@ -9,7 +9,6 @@ export function buildSchemaGraph(siteUrl: string = SITE_URL) {
         "@type": "Person",
         "@id": `${base}/#person`,
         name: PRINCIPAL_PROFILE.name,
-        alternateName: PRINCIPAL_PROFILE.formalName,
         jobTitle: PRINCIPAL_PROFILE.role,
         email: `mailto:${PRINCIPAL_PROFILE.email}`,
         url: base,
@@ -20,24 +19,17 @@ export function buildSchemaGraph(siteUrl: string = SITE_URL) {
           PRINCIPAL_PROFILE.cupelxUrl,
           PRINCIPAL_PROFILE.mansoubLiveUrl,
         ],
-        worksFor: [
-          {
-            "@type": "Organization",
-            name: "CupelX",
-            url: PRINCIPAL_PROFILE.cupelxUrl,
-          },
-          {
-            "@type": "Organization",
-            name: PRINCIPAL_PROFILE.colophonEn,
-            alternateName: PRINCIPAL_PROFILE.colophonAr,
-          },
-        ],
+        worksFor: {
+          "@type": "Organization",
+          name: "CupelX",
+          url: PRINCIPAL_PROFILE.cupelxUrl,
+        },
       },
       {
         "@type": "WebSite",
         "@id": `${base}/#website`,
         url: base,
-        name: `${PRINCIPAL_PROFILE.name} | Applied AI & Deterministic Systems`,
+        name: `${PRINCIPAL_PROFILE.name} | ${PRINCIPAL_PROFILE.role}`,
         author: { "@id": `${base}/#person` },
       },
       {

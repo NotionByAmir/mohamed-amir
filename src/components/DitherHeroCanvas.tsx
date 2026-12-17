@@ -13,7 +13,7 @@ const BAYER_4X4 = [
 
 export function DitherHeroCanvas({ theme }: DitherHeroCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const pointerRef = useRef({ x: 0.65, y: 0.42 });
+  const pointerRef = useRef({ x: 0.78, y: 0.36 });
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -34,42 +34,35 @@ export function DitherHeroCanvas({ theme }: DitherHeroCanvasProps) {
       const h = canvas.height;
       ctx.clearRect(0, 0, w, h);
 
-      const cell = 6;
+      const cell = 10;
       const cols = Math.floor(w / cell);
       const rows = Math.floor(h / cell);
       const px = pointerRef.current.x * cols;
       const py = pointerRef.current.y * rows;
 
-      const inkColor = theme === "dark" ? "rgba(242, 238, 227, 0.16)" : "rgba(27, 36, 35, 0.12)";
-      const redColor = "rgba(201, 75, 53, 0.42)";
-      const brassColor = "rgba(184, 165, 106, 0.34)";
+      const baseInk = theme === "dark" ? "rgba(243, 244, 246, 0.08)" : "rgba(17, 19, 21, 0.065)";
+      const focalInk = theme === "dark" ? "rgba(243, 244, 246, 0.16)" : "rgba(17, 19, 21, 0.12)";
 
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const dx = c - px;
           const dy = r - py;
           const dist = Math.sqrt(dx * dx + dy * dy);
-          const wave = Math.sin(dist * 0.22 - phase) * 0.5 + 0.5;
-          const radial = Math.max(0, 1 - dist / (Math.max(cols, rows) * 0.88));
-          const intensity = radial * (0.42 + 0.58 * wave);
+          const wave = Math.sin(dist * 0.18 - phase) * 0.5 + 0.5;
+          const radial = Math.max(0, 1 - dist / (cols * 0.72));
+          const intensity = radial * (0.28 + 0.52 * wave);
           const bayerVal = ((BAYER_4X4[r % 4]?.[c % 4] ?? 0) + 0.5) / 16;
 
           if (intensity > bayerVal) {
-            if (dist < 11 && intensity > 0.72) {
-              ctx.fillStyle = redColor;
-            } else if (intensity > 0.64) {
-              ctx.fillStyle = brassColor;
-            } else {
-              ctx.fillStyle = inkColor;
-            }
-            ctx.fillRect(c * cell, r * cell, 3, 3);
+            ctx.fillStyle = dist < 12 && intensity > 0.65 ? focalInk : baseInk;
+            ctx.fillRect(c * cell, r * cell, 2, 2);
           }
         }
       }
     };
 
     const tick = () => {
-      phase += 0.035;
+      phase += 0.025;
       draw();
       rafId = window.requestAnimationFrame(tick);
     };
@@ -80,27 +73,29 @@ export function DitherHeroCanvas({ theme }: DitherHeroCanvasProps) {
     }
 
     const handleMove = (e: PointerEvent) => {
-      const rect = canvas.getBoundingClientRect();
+      const parent = canvas.parentElement;
+      if (!parent) return;
+      const rect = parent.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
       const nx = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
       const ny = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
       pointerRef.current = { x: nx, y: ny };
     };
 
-    canvas.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointermove", handleMove, { passive: true });
     return () => {
       window.cancelAnimationFrame(rafId);
-      canvas.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointermove", handleMove);
     };
   }, [theme]);
 
   return (
     <canvas
       ref={canvasRef}
-      width={360}
-      height={168}
-      aria-label="Interactive Bayer 4x4 optical dither field"
-      className="h-[112px] w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)]"
+      width={920}
+      height={260}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 h-full w-full opacity-90"
     />
   );
 }

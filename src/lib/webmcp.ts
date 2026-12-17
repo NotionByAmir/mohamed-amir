@@ -9,7 +9,7 @@ import {
   type CupelxTrack,
   type MansoubPresetKey,
 } from "./instruments";
-import { CUPELX_OFFER, PRINCIPAL_PROFILE, SITE_URL, SUPPORTED_ERPS } from "./siteConfig";
+import { PRINCIPAL_PROFILE, SITE_URL, SUPPORTED_ERPS } from "./siteConfig";
 
 export const PORTFOLIO_WEBMCP_TOOL_NAMES = [
   "get_principal_systems_dossier",
@@ -48,13 +48,12 @@ export function executeGetPrincipalSystemsDossier() {
   return {
     principal: {
       name: PRINCIPAL_PROFILE.name,
-      formalName: PRINCIPAL_PROFILE.formalName,
       role: PRINCIPAL_PROFILE.role,
+      location: PRINCIPAL_PROFILE.location,
       email: PRINCIPAL_PROFILE.email,
       siteUrl: SITE_URL,
       github: PRINCIPAL_PROFILE.github,
       linkedin: PRINCIPAL_PROFILE.linkedin,
-      colophon: `${PRINCIPAL_PROFILE.colophonEn} (${PRINCIPAL_PROFILE.colophonAr})`,
     },
     flagshipSystems: [
       {
@@ -63,7 +62,6 @@ export function executeGetPrincipalSystemsDossier() {
         url: PRINCIPAL_PROFILE.cupelxUrl,
         challengeUrl: PRINCIPAL_PROFILE.cupelxChallengeUrl,
         supportedErps: SUPPORTED_ERPS,
-        offer: CUPELX_OFFER,
       },
       {
         id: "02",
@@ -73,12 +71,13 @@ export function executeGetPrincipalSystemsDossier() {
       },
       {
         id: "03",
-        name: "API-Forensics & Multi-Vendor Critic",
-        scope: "Cryptographic thinking.signature probes, DSML leak checks, and dual-slot diff auditing.",
+        name: "API-Forensics",
+        scope:
+          "Cryptographic thinking.signature probes, wire-delimiter leak checks, and token-budget clamp tests.",
       },
       {
         id: "04",
-        name: "AmirFlow & Headless Windows 11 UIA",
+        name: "AmirFlow",
         metrics: AMIRFLOW_METRICS,
       },
     ],
@@ -140,7 +139,7 @@ export function buildPortfolioWebMcpTools(): readonly WebMcpToolDefinition[] {
     {
       name: "get_principal_systems_dossier",
       description:
-        "Return Dr. Mohamed Amir's verified systems architecture dossier, flagship metrics, and CupelX Step-1 audit offer terms.",
+        "Return Mohamed Amir's verified systems architecture dossier and flagship instrument metrics.",
       inputSchema: {
         type: "object",
         properties: {},

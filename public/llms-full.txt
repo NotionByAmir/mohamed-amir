@@ -1,14 +1,14 @@
 # Mohamed Amir | Extended Architecture & Verification Context
 
 Canonical URL: __SITE_URL__
-Principal: Dr. Mohamed Amir, DVM
-Role: Principal Applied AI & Deterministic Systems Architect
+Author: Mohamed Amir
+Role: Applied AI & Systems Architect
+Location: Cairo, Egypt
 Email: Amir@cupelx.com
-Software Practice: Amir Systems (أمير سيستمز - تصميم وتطوير البرمجيات ونظم المعلومات)
 
 ## 1. Governing Architectural Principle
 
-Language models are treated strictly as untrusted structural proposers. Every monetary sum, tax/duty allocation, clinical temperature curve, debt-to-GDP equation, and cryptographic protocol check is executed in deterministic TypeScript, Python, or Rust code with explicit refusal boundaries.
+Pairing language and vision models with deterministic solvers, cryptographic verifiers, and native desktop engines. Every monetary calculation, clinical temperature curve, debt-to-GDP equation, and protocol invariant runs in typed code with explicit refusal boundaries.
 
 ## 2. Verified Interactive Instrument Benchmarks
 
@@ -16,20 +16,19 @@ Language models are treated strictly as untrusted structural proposers. Every mo
 - Importer Case (#MAEU992810 / #FWD-88412, Container MSKU9084412): Billed $8,450.00 -> Stage 1 Terminal EIR free-day check (6 of 7 free days used) strips -$340.00 detention to $8,110.00 -> Stage 2 Receipt audit ($7,587 billed vs $7,025 receipts) strips -$562.00 unbacked 8% markup to $7,548.00 Net Approved ($5,073.00 GRN + $1,485.00 sold COGS DR 5110 + $990.00 open inventory).
 - Pharma Case (#INV-2604 / AWB #176-88412090): Invoice Lot 2604B1 vs Lab CoA 260481 triggers an advisory wire hold of $48,000.00 (2,400 vials at $20.00). Haynes MKT 7.22 C (8.21 C excluding 47-minute -1.2 C freeze, 14.6 C peak) generates $5,675.00 CIP quarantine/ICC-A claim + $2,925.00 tender credit ($8,600.00 total).
 - Supported ERPs: Odoo, SAP Business One, Oracle NetSuite, QuickBooks Online.
-- Offer Guardrail: Step 1 (72-Hour Historical Audit) is $1,000 Founding Cohort (2 slots) / $1,500 Standard on 5 closed packets from the last 90 days (zero ERP login, 100% credited to Step 2 within 30 days, 100% cash-only refund if under $1,000 packet and under $10,000/yr annualized). Step 2 (21-Day Production Setup) and Step 3 (Ongoing Platform & Rule Maintenance) are Scoped After Audit.
 
 ### 02 / Mansoub (DEC-03)
 - 7-Parameter Post-IMF Debt Law of Motion: d_t = max(10.0, ((1 + i_dom_eff_t)/(1 + g_nom_t))*(1 - alpha_prev)*d_prev + (((1 + i_fx_eff_t)*(1 + eps_fx))/(1 + g_nom_t))*alpha_prev*d_prev - pb_t + sfa_t).
 - Skewed-t Debt-at-Risk (DaR95) with nu = 5.5 and dynamic asymmetry xi = 1.32 + min(0.65, 0.35 * stress).
 - Core Engine: 6 quantitative equations + HiGHS MILP (5.6 ms solve), 54 official documents across 14 institutions, 63 PDF visual proofs, 18 reconciled divergences, 21 core mathematical invariants, 69.5% FY2030 ceiling.
 
-### 03 / API-Forensics & Multi-Vendor Critic
+### 03 / API-Forensics
 - 3-step thinking.signature tamper probe (flips middle char 'A'/'B' and expects HTTP 400).
 - Wire-stream leak scan flagging internal <｜DSML｜> and <tool_call> delimiters.
 - Reasoning budget & max_tokens=5 inflation check (comp_tokens > 25 or premature finish_reason=max_tokens).
 - Parallel dual-slot cross-family diff critic enforcing P0/P1 ratchet before commit.
 
-### 04 / AmirFlow & Headless Windows 11 UIA
+### 04 / AmirFlow
 - Rust + Tauri v2 desktop binary: < 9 MB package (3.5 MB installer, 4.1 MB portable), 33 MB RAM, 31/31 Rust tests.
 - 10 ms Cohere Transcribe 2.0 forced alignment restores Arabic-English code-switching without transliteration loss.
 - 21 ms headless Windows 11 UIA tree check verifies editable targets and enforces a hard refusal veto on IsPassword=true fields with zero mouse hijacking.

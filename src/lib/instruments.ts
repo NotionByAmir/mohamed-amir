@@ -237,7 +237,7 @@ export function cupelxReducer(
 
 // ============================================================================
 // Instrument 02: Mansoub (DEC-03) 7-Param Post-IMF Debt & DaR95 Solver
-// Exact 1:1 deterministic TypeScript port of bousla-pitch-deck/js/slides-data.js
+// Exact 1:1 deterministic TypeScript implementation of the DEC-03 debt-motion solver
 // ============================================================================
 
 export type MansoubPresetKey = "baseline" | "post_imf" | "oil_rate" | "severe";
@@ -250,6 +250,7 @@ export interface MansoubScenarioInput {
   tau: number;
   fci: number;
   renewGw: number;
+  pbDeltaPct?: number;
 }
 
 export interface MansoubHorizonRow {
@@ -548,7 +549,8 @@ export function runMansoubSimulation(sc: MansoubScenarioInput): MansoubSimulatio
 
     const revGrowthDeltaPct = c.rev_gdp * (gRealT - gRealRef) * 100.0;
     const revenuesPctGdp = Math.max(5.0, c.rev_gdp * 100.0 + revGrowthDeltaPct);
-    const pbT = c.pb_base - commPctGdp + revGrowthDeltaPct;
+    const pbBase = c.pb_base + (sc.pbDeltaPct ?? 0);
+    const pbT = pbBase - commPctGdp + revGrowthDeltaPct;
     const sfaT = sfaRef + 0.35 * Math.max(0.0, epsFx);
 
     const alphaPrev = alphaFx;
@@ -595,7 +597,7 @@ export function runMansoubSimulation(sc: MansoubScenarioInput): MansoubSimulatio
       ((1.0 + iDomBaseCurr) / (1.0 + gNomBase)) * (1.0 - alphaFxBase) * dBasePrev;
     const fxB =
       ((1.0 + c.i_fx_init) / (1.0 + gNomBase)) * alphaFxBase * dBasePrev;
-    const dBaseNext = Math.max(10.0, domB + fxB - c.pb_base + sfaRef);
+    const dBaseNext = Math.max(10.0, domB + fxB - pbBase + sfaRef);
     alphaFxBase =
       Math.min(0.65 * dBaseNext, Math.max(0.05 * dBaseNext, fxB)) / dBaseNext;
     dBasePrev = dBaseNext;

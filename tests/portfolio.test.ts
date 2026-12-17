@@ -16,8 +16,9 @@ import {
   renderPortfolioMarkdown,
   shouldServeMarkdown,
 } from "../src/lib/markdownMirrors";
+import { stepSpring } from "../src/lib/motion";
 import { buildSchemaGraph } from "../src/lib/schemaGraph";
-import { CONTENT_SIGNAL_HEADER, CUPELX_OFFER, SITE_URL } from "../src/lib/siteConfig";
+import { CONTENT_SIGNAL_HEADER, PRINCIPAL_PROFILE, SITE_URL } from "../src/lib/siteConfig";
 import { registerPortfolioWebMcpTools } from "../src/lib/webmcp";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -50,6 +51,25 @@ const BANNED_SLOP_WORDS = [
   "stunning",
   "transformative",
   "revolutionize",
+];
+
+const PURGED_PATTERNS: readonly { label: string; regex: RegExp }[] = [
+  { label: "DVM", regex: /\bDVM\b/i },
+  { label: "Dr.", regex: /\bDr\./i },
+  { label: "veterinary", regex: /veterinary/i },
+  { label: "Amir Systems", regex: /Amir Systems/i },
+  { label: "أمير سيستمز", regex: /أمير سيستمز/ },
+  { label: "$1,000", regex: /\$1,000/ },
+  { label: "$1,500", regex: /\$1,500/ },
+  { label: "Founding Cohort", regex: /Founding Cohort/i },
+  { label: "72-Hour Historical Audit", regex: /72-Hour Historical Audit/i },
+  { label: "Scoped After Audit", regex: /Scoped After Audit/i },
+  { label: "Axiomatic", regex: /\bAxiomatic\b/i },
+  { label: "Open to Work", regex: /Open to Work/i },
+  { label: "Hire Me", regex: /Hire Me/i },
+  { label: "Resume", regex: /(?<!\.)\bResume\b/i },
+  { label: "#C94B35", regex: /#C94B35/i },
+  { label: "#F3F0E8", regex: /#F3F0E8/i },
 ];
 
 function walkFiles(dir: string, exts: string[]): string[] {
@@ -101,14 +121,16 @@ describe("Instrument 01: CupelX deterministic reducer", () => {
 });
 
 describe("Instrument 02: Mansoub DEC-03 7-parameter Post-IMF solver", () => {
-  it("computes deterministic 5-year trajectory and Skewed-t DaR95 tail bounds", () => {
+  it("computes deterministic 5-year trajectory, Skewed-t DaR95, and primary balance sensitivity", () => {
     const base = runMansoubSimulation(MANSOUB_PRESETS.baseline);
     const postImf = runMansoubSimulation(MANSOUB_PRESETS.post_imf);
+    const higherPb = runMansoubSimulation({ ...MANSOUB_PRESETS.post_imf, pbDeltaPct: 1.4 });
     const severe = runMansoubSimulation(MANSOUB_PRESETS.severe);
 
     expect(base.rows).toHaveLength(5);
     expect(base.debtCeilingPct).toBe(69.5);
     expect(base.fy30DebtPct).toBeLessThan(69.5);
+    expect(higherPb.fy30DebtPct).toBeLessThan(postImf.fy30DebtPct);
     expect(severe.fy30DebtPct).toBeGreaterThan(postImf.fy30DebtPct);
     expect(severe.fy30Dar95Pct).toBeGreaterThan(severe.fy30DebtPct);
     expect(severe.exceedsCeiling).toBe(true);
@@ -162,6 +184,18 @@ describe("Instrument 04: AmirFlow code-switch & Windows 11 UIA guard", () => {
     expect(pwd.uiaAction).toBe("REFUSED_PASSWORD_FIELD");
     expect(naivePwd.uiaAction).toBe("UNSAFE_WRITE");
     expect(AMIRFLOW_METRICS.rustTestsPassed).toBe(31);
+  });
+});
+
+describe("Spring physics helper", () => {
+  it("converges smoothly and clamps large frame gaps", () => {
+    let state = { value: 8450, velocity: 0, settled: false };
+    for (let i = 0; i < 120; i++) {
+      state = stepSpring(state, 7548, 0.25);
+      if (state.settled) break;
+    }
+    expect(state.settled).toBe(true);
+    expect(state.value).toBe(7548);
   });
 });
 
@@ -226,12 +260,13 @@ describe("Edge Markdown negotiation & WebMCP", () => {
   });
 });
 
-describe("Content hygiene, manifests, and bundle constraints", () => {
-  it("contains zero em/en dashes, zero emojis, zero tatweel, and zero banned slop words", () => {
+describe("Content hygiene, personal identity lock, manifests, and bundle constraints", () => {
+  it("contains zero em/en dashes, zero emojis, zero tatweel, zero slop words, and zero purged identity or pricing terms", () => {
     const files = [
       path.join(ROOT, "index.html"),
+      path.join(ROOT, "README.md"),
       ...walkFiles(path.join(ROOT, "src"), [".ts", ".tsx", ".css"]),
-      ...walkFiles(path.join(ROOT, "public"), [".txt", ".json", ".xml"]),
+      ...walkFiles(path.join(ROOT, "public"), [".txt", ".json", ".xml", ".svg"]),
     ];
 
     const emojiRegex = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
@@ -246,6 +281,10 @@ describe("Content hygiene, manifests, and bundle constraints", () => {
         "navigator.modelContext",
       );
 
+      for (const pattern of PURGED_PATTERNS) {
+        expect(pattern.regex.test(text), `purged term '${pattern.label}' in ${file}`).toBe(false);
+      }
+
       if (file.endsWith(".tsx") || file.endsWith("markdownMirrors.ts")) {
         const lower = text.toLowerCase();
         for (const slop of BANNED_SLOP_WORDS) {
@@ -254,22 +293,33 @@ describe("Content hygiene, manifests, and bundle constraints", () => {
         }
       }
     }
+
+    const md = renderPortfolioMarkdown(SITE_URL);
+    for (const pattern of PURGED_PATTERNS) {
+      expect(pattern.regex.test(md), `purged term '${pattern.label}' in markdown mirror`).toBe(
+        false,
+      );
+    }
   });
 
-  it("validates public/agents.json, schemaGraph, and offer pricing guardrails", () => {
+  it("validates clean public/agents.json and JSON-LD schemaGraph", () => {
     const rawAgents = fs.readFileSync(path.join(ROOT, "public/agents.json"), "utf8");
     const parsed = JSON.parse(rawAgents.replaceAll("__SITE_URL__", SITE_URL)) as Record<
       string,
       unknown
     >;
+    expect(parsed["name"]).toBe("Mohamed Amir");
+    expect(parsed["role"]).toBe(PRINCIPAL_PROFILE.role);
     expect(parsed["contact"]).toBe("Amir@cupelx.com");
-    expect(CUPELX_OFFER.step1.foundingCohortPriceUsd).toBe(1000);
-    expect(CUPELX_OFFER.step1.standardAuditPriceUsd).toBe(1500);
-    expect(CUPELX_OFFER.step2.pricingLabel).toBe("Scoped After Audit");
-    expect(CUPELX_OFFER.step3.pricingLabel).toBe("Scoped After Audit");
+    expect(parsed["formalName"]).toBeUndefined();
+    expect(parsed["cupelxPricingGuardrail"]).toBeUndefined();
 
     const graph = buildSchemaGraph(SITE_URL);
     expect(graph["@graph"]).toHaveLength(5);
+    const serialized = JSON.stringify(graph);
+    expect(serialized).not.toContain("DVM");
+    expect(serialized).not.toContain("Amir Systems");
+    expect(serialized).not.toContain("honorificPrefix");
 
     const md = renderPortfolioMarkdown(SITE_URL);
     expect(estimateMarkdownTokens(md)).toBeLessThan(2800);

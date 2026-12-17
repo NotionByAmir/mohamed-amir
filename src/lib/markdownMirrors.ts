@@ -1,10 +1,6 @@
-import {
-  AMIRFLOW_METRICS,
-  MANSOUB_VERIFIED_METRICS,
-} from "./instruments";
+import { AMIRFLOW_METRICS, MANSOUB_VERIFIED_METRICS } from "./instruments";
 import {
   CONDUCTOR_PIPELINE,
-  CUPELX_OFFER,
   PRINCIPAL_PROFILE,
   SITE_URL,
   SUPPORTED_ERPS,
@@ -88,54 +84,47 @@ export function renderPortfolioMarkdown(siteUrl: string = SITE_URL): string {
     (s) => `- ${s.step} ${s.label}: ${s.detail}`,
   ).join("\n");
 
-  return `# ${PRINCIPAL_PROFILE.name} (${PRINCIPAL_PROFILE.formalName})
+  return `# ${PRINCIPAL_PROFILE.name}
 
 > ${PRINCIPAL_PROFILE.role} | ${PRINCIPAL_PROFILE.location}
 > Canonical URL: ${base}
 > Direct Contact: ${PRINCIPAL_PROFILE.email} | LinkedIn: ${PRINCIPAL_PROFILE.linkedin} | GitHub: ${PRINCIPAL_PROFILE.github}
 
-## Core Engineering Premise
+## Engineering Premise
 
-Language models propose structure; deterministic code, solvers, and cryptographic gates own money, medical safety, and state transitions. Training in veterinary medicine (${PRINCIPAL_PROFILE.formalName}) anchored my rule for production software: inspect the primary specimen before authorizing an intervention.
+Pairing language and vision models with deterministic solvers, cryptographic verifiers, and native desktop engines.
 
-## Principal AI Conductor Pipeline
+## Verification Pipeline
 
 ${pipelineLines}
 
-## 01 / CupelX (Pre-Payment Trade & Pharma Verification)
+## 01 / CupelX
 
-- Problem: Freight forwarder markups, erroneous container detention beyond terminal free days, and CoA vs invoice lot mismatches slip past manual AP checks.
-- Hard Partition: Bounding-box OCR extraction feeds deterministic math rules and 2-entry ERP draft generation; prompts never calculate money or approve wire transfers.
-- Refusal Boundary: Advisory wire hold on lot mismatch (e.g., #INV-2604 Lot 2604B1 vs CoA 260481, $48,000.00 across 2,400 vials) and strict zero auto-posting to locked GL accounts.
-- Verified Example (#MAEU992810): $8,450.00 billed -> -$340.00 EIR detention (6 of 7 free days used) -> -$562.00 unbacked 8% pass-through spread -> $7,548.00 net approved ($5,073.00 GRN + $1,485.00 sold COGS + $990.00 open inventory).
+- Scope: Bounding-box OCR feeds deterministic freight detention, receipt, and pharmaceutical CoA verification rules before ERP draft generation.
+- Refusal Boundary: Holds wire release on Lot 2604B1 vs CoA 260481 ($48,000.00 across 2,400 vials) and never posts unverified journal overrides to locked GL accounts.
+- Verified Case (#MAEU992810): $8,450.00 billed -> -$340.00 EIR detention (6 of 7 free days used) -> -$562.00 unbacked 8% pass-through spread -> $7,548.00 net approved ($5,073.00 GRN + $1,485.00 sold COGS + $990.00 open inventory).
 - Supported ERPs: ${SUPPORTED_ERPS.join(", ")}.
-- Step 1 Offer (${CUPELX_OFFER.step1.name}): $${CUPELX_OFFER.step1.foundingCohortPriceUsd.toLocaleString()} Founding Cohort (${CUPELX_OFFER.step1.foundingCohortSlots} slots) / $${CUPELX_OFFER.step1.standardAuditPriceUsd.toLocaleString()} Standard on ${CUPELX_OFFER.step1.packetCount} closed packets from the last ${CUPELX_OFFER.step1.historyDays} days with zero ERP login. ${CUPELX_OFFER.step1.refundGuaranteeCopy}
-- Step 2 (${CUPELX_OFFER.step2.name}) & Step 3 (${CUPELX_OFFER.step3.name}): ${CUPELX_OFFER.step2.pricingLabel}.
-- Live Links: ${PRINCIPAL_PROFILE.cupelxUrl} | ${PRINCIPAL_PROFILE.cupelxChallengeUrl} | ${PRINCIPAL_PROFILE.cupelxDiagnosticUrl}
+- Links: ${PRINCIPAL_PROFILE.cupelxUrl} | ${PRINCIPAL_PROFILE.cupelxChallengeUrl}
 
-## 02 / Mansoub (DEC-03) Sovereign Post-IMF Fiscal Simulator
+## 02 / Mansoub (DEC-03)
 
-- Problem: Macro policy commentary often confuses nominal debt paths, FX revaluation shocks, and debt-at-risk tail probabilities.
-- Hard Partition: ${MANSOUB_VERIFIED_METRICS.equationsCount} deterministic macroeconomic equations + ${MANSOUB_VERIFIED_METRICS.solverEngine} optimization (${MANSOUB_VERIFIED_METRICS.solveTimeMs} ms core solve) with Skewed-t DaR95 tail bounds against a ${MANSOUB_VERIFIED_METRICS.fy30CeilingPct}% FY2030 debt ceiling.
-- Grounded Corpus: ${MANSOUB_VERIFIED_METRICS.officialDocuments} official documents across ${MANSOUB_VERIFIED_METRICS.institutions} institutions, ${MANSOUB_VERIFIED_METRICS.pdfProofs} visual PDF proofs, ${MANSOUB_VERIFIED_METRICS.reconciledDivergences} reconciled divergences, and ${MANSOUB_VERIFIED_METRICS.coreInvariants} core mathematical invariants.
-- Live Sandbox: ${PRINCIPAL_PROFILE.mansoubLiveUrl}
+- Scope: Seven-parameter sovereign debt solver pairing ${MANSOUB_VERIFIED_METRICS.equationsCount} macroeconomic equations with ${MANSOUB_VERIFIED_METRICS.solverEngine} optimization (${MANSOUB_VERIFIED_METRICS.solveTimeMs} ms core solve) and Skewed-t DaR95 tail risk bounds.
+- Grounded Corpus: ${MANSOUB_VERIFIED_METRICS.officialDocuments} official documents across ${MANSOUB_VERIFIED_METRICS.institutions} institutions, ${MANSOUB_VERIFIED_METRICS.pdfProofs} visual PDF proofs, ${MANSOUB_VERIFIED_METRICS.reconciledDivergences} reconciled divergences, and ${MANSOUB_VERIFIED_METRICS.coreInvariants} core mathematical invariants against a ${MANSOUB_VERIFIED_METRICS.fy30CeilingPct}% FY2030 ceiling.
+- Live Simulator: ${PRINCIPAL_PROFILE.mansoubLiveUrl}
 
-## 03 / API-Forensics & Multi-Vendor Adversarial Critic
+## 03 / API-Forensics
 
-- Problem: Third-party model proxies can silently swap frontier models, drop reasoning tokens, strip thinking signatures, or leak internal tool-call envelopes.
-- Hard Partition: Deterministic byte-flip probes on thinking.signature (expecting HTTP 400 rejection), wire-stream delimiter scans (<｜DSML｜>, <tool_call>), and max_tokens=5 billing-clamp checks, paired with parallel multi-vendor diff auditing.
-- Refusal Boundary: Quarantine any route returning HTTP 200 on mutated signature bytes or leaking internal wire tags.
+- Scope: Cryptographic thinking.signature mutation probes (expecting HTTP 400 rejection), wire-stream delimiter scans (<｜DSML｜>, <tool_call>), and max_tokens=5 billing-clamp tests alongside parallel multi-vendor diff auditing.
+- Refusal Boundary: Quarantines any upstream route returning HTTP 200 on tampered signature bytes or leaking internal wire tags.
 
-## 04 / AmirFlow & Headless Windows 11 UIA
+## 04 / AmirFlow
 
-- Problem: Bilingual Egyptian Arabic and English technical dictation gets mangled by monolithic ASR, while UI automation scripts hijack the mouse cursor.
-- Hard Partition: Native Rust + Tauri v2 desktop binary (< ${AMIRFLOW_METRICS.footprintCapMb} MB package: ${AMIRFLOW_METRICS.installerMb} MB installer / ${AMIRFLOW_METRICS.portableMb} MB portable; ${AMIRFLOW_METRICS.idleRamMb} MB RAM; ${AMIRFLOW_METRICS.rustTestsPassed}/${AMIRFLOW_METRICS.rustTestsTotal} Rust unit tests) pairing ${AMIRFLOW_METRICS.alignmentMs} ms Cohere Transcribe 2.0 forced alignment with ${AMIRFLOW_METRICS.uiaProbeMs} ms headless Windows 11 UIA tree targeting.
-- Refusal Boundary: Hard veto on any UIA element reporting IsPassword=true before clipboard or buffer injection.
+- Scope: Native Rust + Tauri v2 desktop voice capsule (< ${AMIRFLOW_METRICS.footprintCapMb} MB package: ${AMIRFLOW_METRICS.installerMb} MB installer / ${AMIRFLOW_METRICS.portableMb} MB portable; ${AMIRFLOW_METRICS.idleRamMb} MB RAM; ${AMIRFLOW_METRICS.rustTestsPassed}/${AMIRFLOW_METRICS.rustTestsTotal} Rust unit tests) pairing ${AMIRFLOW_METRICS.alignmentMs} ms Cohere Transcribe 2.0 forced alignment with ${AMIRFLOW_METRICS.uiaProbeMs} ms headless Windows 11 UIA tree guards.
+- Refusal Boundary: Hard veto on any UIA element reporting IsPassword=true before clipboard or keystroke injection.
 
-## Colophon & Discovery Artifacts
+## Discovery Endpoints
 
-- Software Practice: ${PRINCIPAL_PROFILE.colophonEn} (${PRINCIPAL_PROFILE.colophonAr})
-- Discovery: ${base}/llms.txt | ${base}/llms-full.txt | ${base}/agents.json | ${base}/index.md
+- Endpoints: ${base}/llms.txt | ${base}/llms-full.txt | ${base}/agents.json | ${base}/index.md
 - WebMCP Tools (document.modelContext): get_principal_systems_dossier, simulate_deterministic_audit_gate
 `;
 }

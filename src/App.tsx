@@ -3,31 +3,24 @@ import { CommandPalette } from "./components/CommandPalette";
 import { DitherHeroCanvas } from "./components/DitherHeroCanvas";
 import { FloatingDock } from "./components/FloatingDock";
 import {
-  CupelXMonogramBadge,
-  IconArrowRight,
   IconArrowUpRight,
   IconCodeFile,
   IconCopy,
   IconMoon,
   IconSun,
+  PersonalCoordinateMark,
 } from "./components/Icons";
 import { InstrumentAmirFlow } from "./components/InstrumentAmirFlow";
 import { InstrumentCupelX } from "./components/InstrumentCupelX";
 import { InstrumentForensics } from "./components/InstrumentForensics";
 import { InstrumentMansoub } from "./components/InstrumentMansoub";
+import { SpringSegmentedControl } from "./components/SpringSegmentedControl";
 import { playMechanicalTick } from "./lib/audioFoley";
 import { estimateMarkdownTokens, renderPortfolioMarkdown } from "./lib/markdownMirrors";
-import {
-  CONDUCTOR_PIPELINE,
-  CUPELX_OFFER,
-  PRINCIPAL_PROFILE,
-  SITE_URL,
-  SUPPORTED_ERPS,
-} from "./lib/siteConfig";
+import { CONDUCTOR_PIPELINE, PRINCIPAL_PROFILE, SITE_URL } from "./lib/siteConfig";
 import { registerPortfolioWebMcpTools } from "./lib/webmcp";
 
 declare const __BUILD_COMMIT__: string;
-declare const __BUILD_DATE__: string;
 
 function resolveInitialTheme(): "light" | "dark" {
   if (typeof window === "undefined") return "light";
@@ -42,12 +35,29 @@ function resolveInitialTheme(): "light" | "dark" {
   return "light";
 }
 
+function formatCairoClock(): string {
+  try {
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Cairo",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).format(new Date());
+  } catch {
+    return "12:00:00";
+  }
+}
+
 export function App() {
   const [theme, setTheme] = useState<"light" | "dark">(resolveInitialTheme);
   const [viewMode, setViewMode] = useState<"human" | "markdown">("human");
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState("");
+  const [activePipelineStep, setActivePipelineStep] = useState<string | null>(null);
+  const [activeInstrument, setActiveInstrument] = useState("instrument-01");
+  const [cairoTime, setCairoTime] = useState<string>(() => formatCairoClock());
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -61,6 +71,36 @@ export function App() {
   useEffect(() => {
     return registerPortfolioWebMcpTools();
   }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setCairoTime(formatCairoClock());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (viewMode !== "human" || typeof IntersectionObserver === "undefined") return;
+    const ids = ["instrument-01", "instrument-02", "instrument-03", "instrument-04"];
+    const elements = ids
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => el !== null);
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setActiveInstrument(entry.target.id);
+          }
+        }
+      },
+      { rootMargin: "-35% 0px -45% 0px", threshold: 0.05 },
+    );
+
+    for (const el of elements) observer.observe(el);
+    return () => observer.disconnect();
+  }, [viewMode]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -109,6 +149,7 @@ export function App() {
 
   const handleJumpInstrument = useCallback(
     (id: string) => {
+      setActiveInstrument(id);
       if (viewMode === "markdown") {
         setViewMode("human");
         window.setTimeout(() => {
@@ -122,382 +163,301 @@ export function App() {
   );
 
   const commitStamp = typeof __BUILD_COMMIT__ !== "undefined" ? __BUILD_COMMIT__ : "main";
-  const dateStamp = typeof __BUILD_DATE__ !== "undefined" ? __BUILD_DATE__ : "2026-12-17";
+  const activeStageObj = CONDUCTOR_PIPELINE.find((s) => s.step === activePipelineStep);
 
   return (
-    <div className="min-h-screen pb-28">
-      {/* Top Utility Telemetry Bar */}
-      <header className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-        <div className="mx-auto grid max-w-[1160px] grid-cols-1 gap-3 px-4 py-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:px-8">
-          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-            <CupelXMonogramBadge />
-            <div className="min-w-0">
-              <div className="font-mono text-xs font-bold tracking-[0.14em] text-[var(--ink-primary)]">
-                MOHAMED AMIR
-              </div>
-              <div className="truncate font-mono text-[11px] text-[var(--ink-secondary)]">
-                Build {commitStamp} | {dateStamp} | Cairo, EG
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
+      {/* Continuous 1px Swiss Blueprint Spine */}
+      <div className="mx-auto min-h-screen max-w-[920px] border-x border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+        {/* Slim Telemetry Header */}
+        <header className="spine-crosshair border-b border-[var(--border-hairline)] px-4 py-2.5 sm:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <PersonalCoordinateMark />
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-[11px] text-[var(--ink-secondary)]">
+                <span data-numeric-readout="true" className="tabular-nums text-[var(--ink-primary)]">
+                  Cairo · EET {cairoTime}
+                </span>
+                <span aria-hidden="true" className="text-[var(--border-strong)]">
+                  /
+                </span>
+                <span data-numeric-readout="true" className="tabular-nums">
+                  {commitStamp}
+                </span>
+                <span aria-hidden="true" className="hidden text-[var(--border-strong)] sm:inline">
+                  /
+                </span>
+                <span data-numeric-readout="true" className="hidden tabular-nums sm:inline">
+                  0.2 ms solve
+                </span>
               </div>
             </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* [Human UI | Agent .md] Viewport Switch */}
-            <div
-              role="group"
-              aria-label="Page representation switch"
-              className="grid grid-cols-2 gap-1 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] p-1"
-            >
+            <div className="flex items-center gap-2">
+              <SpringSegmentedControl
+                size="sm"
+                ariaLabel="Page representation switch"
+                value={viewMode}
+                options={[
+                  { value: "human", label: "Interactive Lab" },
+                  { value: "markdown", label: "Agent .md" },
+                ]}
+                onChange={(next) => {
+                  playMechanicalTick(next === "markdown" ? "snap" : "click", soundEnabled);
+                  setViewMode(next);
+                }}
+              />
               <button
                 type="button"
-                aria-pressed={viewMode === "human"}
                 onClick={() => {
                   playMechanicalTick("click", soundEnabled);
-                  setViewMode("human");
+                  handleToggleTheme();
                 }}
-                className={`min-h-[36px] rounded-[6px] px-3 font-mono text-xs font-medium ${
-                  viewMode === "human"
-                    ? "bg-[#17201F] text-[#F2EEE3]"
-                    : "text-[var(--ink-secondary)]"
-                }`}
+                aria-label={theme === "dark" ? "Switch to Light mode" : "Switch to Dark mode"}
+                title={theme === "dark" ? "Light mode" : "Dark mode"}
+                className="spring-btn inline-flex h-[38px] w-[38px] items-center justify-center rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
               >
-                Human UI
-              </button>
-              <button
-                type="button"
-                aria-pressed={viewMode === "markdown"}
-                onClick={() => {
-                  playMechanicalTick("snap", soundEnabled);
-                  setViewMode("markdown");
-                }}
-                className={`min-h-[36px] rounded-[6px] px-3 font-mono text-xs font-medium ${
-                  viewMode === "markdown"
-                    ? "bg-[#C94B35] text-[#FAF8F3]"
-                    : "text-[var(--ink-secondary)]"
-                }`}
-              >
-                Agent .md
+                {theme === "dark" ? (
+                  <IconSun className="h-4 w-4" />
+                ) : (
+                  <IconMoon className="h-4 w-4" />
+                )}
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                playMechanicalTick("click", soundEnabled);
-                handleToggleTheme();
-              }}
-              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              className="spring-btn inline-flex min-h-[38px] items-center gap-2 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 font-mono text-xs font-medium text-[var(--ink-primary)]"
-            >
-              {theme === "dark" ? <IconSun /> : <IconMoon />}
-              <span>{theme === "dark" ? "Ivory" : "Obsidian"}</span>
-            </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="mx-auto max-w-[1160px] space-y-6 px-4 pt-6 md:px-8 md:pt-8">
-        {/* Hero Masthead */}
+        {/* Compact Intimate Hero Masthead */}
         <section
           aria-labelledby="hero-title"
-          className="crop-frame rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 md:p-7"
+          className="spine-crosshair relative overflow-hidden border-b border-[var(--border-hairline)] px-4 py-6 sm:px-8 sm:py-7"
         >
-          <span className="crop-mark crop-tl" aria-hidden="true" />
-          <span className="crop-mark crop-tr" aria-hidden="true" />
-          <span className="crop-mark crop-bl" aria-hidden="true" />
-          <span className="crop-mark crop-br" aria-hidden="true" />
+          <DitherHeroCanvas theme={theme} />
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
-            <div className="min-w-0 space-y-4 lg:col-span-8">
-              <div className="inline-block rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 py-1.5 font-mono text-xs text-[var(--accent-brass-text)]">
-                Dr. Mohamed Amir, DVM | Principal Applied AI &amp; Deterministic Systems Architect
-              </div>
-
-              <h1
-                id="hero-title"
-                className="font-display m-0 text-3xl leading-[1.15] tracking-tight text-[var(--ink-primary)] md:text-5xl"
-              >
-                Models propose structure. Deterministic code owns{" "}
-                <em className="italic text-[#C94B35]">money, physics, and state</em>.
-              </h1>
-
-              <p className="m-0 max-w-[65ch] text-sm leading-relaxed text-[var(--ink-secondary)] md:text-base">
-                Trained in veterinary medicine (DVM) and systems engineering in Cairo, I build
-                verifiable software where language models read messy reality while typed solvers,
-                ledger rules, and protocol tests enforce hard refusal boundaries. Test four live
-                instruments below.
-              </p>
-
-              {/* 3 Concrete Telemetry Chips */}
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                <div className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3">
-                  <div className="font-mono text-[11px] text-[var(--ink-secondary)]">
-                    CupelX Freight Gate
-                  </div>
-                  <div className="font-mono text-base font-bold tabular-nums text-[var(--ink-primary)]">
-                    $8,450 -&gt; $7,548
-                  </div>
-                </div>
-                <div className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3">
-                  <div className="font-mono text-[11px] text-[var(--ink-secondary)]">
-                    Mansoub DEC-03 Solver
-                  </div>
-                  <div className="font-mono text-base font-bold tabular-nums text-[var(--ink-primary)]">
-                    5.6 ms | 54 Docs
-                  </div>
-                </div>
-                <div className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3">
-                  <div className="font-mono text-[11px] text-[var(--ink-secondary)]">
-                    AmirFlow Rust Binary
-                  </div>
-                  <div className="font-mono text-base font-bold tabular-nums text-[var(--ink-primary)]">
-                    3.5 MB | 10 ms Align
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playMechanicalTick("snap", soundEnabled);
-                    handleJumpInstrument("instrument-01");
-                  }}
-                  className="spring-btn inline-flex min-h-[44px] items-center gap-2 rounded-[8px] bg-[#C94B35] px-4 py-2.5 text-xs font-semibold text-[#FAF8F3]"
-                >
-                  <span>Inspect 4 live instruments</span>
-                  <IconArrowRight />
-                </button>
-                <a
-                  href={PRINCIPAL_PROFILE.cupelxDiagnosticUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="spring-btn inline-flex min-h-[44px] items-center gap-2 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] px-4 py-2.5 text-xs font-semibold text-[var(--ink-primary)] no-underline"
-                >
-                  <span>Open CupelX 72-hour audit</span>
-                  <IconArrowUpRight />
-                </a>
-              </div>
-            </div>
-
-            {/* Founder Portrait + Bayer Optical Dither Field */}
-            <div className="min-w-0 space-y-3 lg:col-span-4">
-              <div className="rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-well)] p-1.5">
+          <div className="relative z-10">
+            <div className="flex items-center gap-4">
+              <div className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-[14px] border border-[var(--border-strong)] bg-[var(--bg-well)] p-[2px]">
                 <img
                   src="/images/founder-portrait.webp"
-                  alt="Dr. Mohamed Amir, DVM"
-                  width={480}
-                  height={600}
-                  className="block h-auto w-full rounded-[8px] border border-[var(--border-hairline)] object-cover"
+                  alt="Mohamed Amir"
+                  width={68}
+                  height={68}
+                  className="h-full w-full rounded-[11px] object-cover object-[50%_20%]"
                 />
               </div>
-              <DitherHeroCanvas theme={theme} />
-            </div>
-          </div>
-        </section>
 
-        {/* Book-Cloth Vault Principal AI Conductor Strip */}
-        <section
-          aria-label="Principal AI Conductor verification pipeline"
-          className="rounded-[8px] border border-[rgba(242,238,227,0.16)] bg-[#17201F] p-5 text-[#F2EEE3]"
-        >
-          <div className="grid grid-cols-1 gap-2 border-b border-[rgba(242,238,227,0.16)] pb-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-            <div className="font-mono text-xs uppercase tracking-widest text-[#B8A56A]">
-              Principal AI Conductor Verification Pipeline
-            </div>
-            <div className="font-mono text-xs text-[#B0B8B5]">
-              Zero-LLM-Math | Independent Diff Critic
-            </div>
-          </div>
-
-          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-            {CONDUCTOR_PIPELINE.map((stage) => (
-              <div
-                key={stage.step}
-                className="rounded-[8px] border border-[rgba(242,238,227,0.16)] bg-[#1C2726] p-3"
-              >
-                <div className="font-mono text-[11px] font-bold text-[#F0715B]">
-                  {stage.step} {stage.label}
-                </div>
-                <p className="mt-1.5 mb-0 text-xs leading-snug text-[#B0B8B5]">
-                  {stage.detail}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Main Viewport: Either Agent Markdown View or 4 Playable Instruments */}
-        {viewMode === "markdown" ? (
-          <section
-            aria-label="Agent Markdown representation"
-            className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 md:p-6"
-          >
-            <div className="grid grid-cols-1 gap-3 border-b border-[var(--border-hairline)] pb-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-              <div>
-                <div className="font-mono text-xs uppercase tracking-wider text-[var(--accent-brass-text)]">
-                  Edge Markdown Representation ({markdownTokens} tokens)
-                </div>
+              <div className="min-w-0">
+                <h1
+                  id="hero-title"
+                  className="m-0 text-2xl font-semibold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-[30px] sm:leading-tight"
+                >
+                  {PRINCIPAL_PROFILE.name}
+                </h1>
                 <div className="mt-1 font-mono text-xs text-[var(--ink-secondary)]">
-                  curl -H &quot;Accept: text/markdown&quot; {SITE_URL}/
+                  {PRINCIPAL_PROFILE.role} · {PRINCIPAL_PROFILE.location}
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playMechanicalTick("snap", soundEnabled);
-                    void handleCopyText(markdownContent, "Markdown dossier");
-                  }}
-                  className="spring-btn inline-flex min-h-[40px] items-center gap-2 rounded-[8px] bg-[#C94B35] px-3.5 py-2 font-mono text-xs font-semibold text-[#FAF8F3]"
-                >
-                  <IconCopy />
-                  <span>Copy Markdown</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playMechanicalTick("click", soundEnabled);
-                    setViewMode("human");
-                  }}
-                  className="spring-btn inline-flex min-h-[40px] items-center gap-2 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3.5 py-2 font-mono text-xs font-medium text-[var(--ink-primary)]"
-                >
-                  <IconCodeFile />
-                  <span>Return to Human UI</span>
-                </button>
-              </div>
-            </div>
-            <pre className="mt-4 overflow-x-auto whitespace-pre-wrap rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] p-4 font-mono text-xs leading-relaxed text-[var(--ink-primary)]">
-              {markdownContent}
-            </pre>
-          </section>
-        ) : (
-          <div className="space-y-6">
-            <InstrumentCupelX soundEnabled={soundEnabled} />
-            <InstrumentMansoub soundEnabled={soundEnabled} theme={theme} />
-            <InstrumentForensics soundEnabled={soundEnabled} />
-            <InstrumentAmirFlow soundEnabled={soundEnabled} />
-          </div>
-        )}
-
-        {/* Two-Door Footer & Amir Systems Colophon */}
-        <footer className="crop-frame rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 md:p-6">
-          <span className="crop-mark crop-tl" aria-hidden="true" />
-          <span className="crop-mark crop-tr" aria-hidden="true" />
-          <span className="crop-mark crop-bl" aria-hidden="true" />
-          <span className="crop-mark crop-br" aria-hidden="true" />
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {/* Door 1: CupelX 72-Hour Historical Audit */}
-            <div className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] p-4">
-              <div className="font-mono text-xs uppercase tracking-wider text-[#C94B35]">
-                Door 01 | CupelX Historical Audit
-              </div>
-              <h2 className="font-display mt-1 mb-0 text-xl text-[var(--ink-primary)]">
-                ${CUPELX_OFFER.step1.foundingCohortPriceUsd.toLocaleString()} Founding / $
-                {CUPELX_OFFER.step1.standardAuditPriceUsd.toLocaleString()} Standard (72h Audit)
-              </h2>
-              <p className="mt-2 mb-0 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                Audit {CUPELX_OFFER.step1.packetCount} closed freight or pharmaceutical packets from
-                the last {CUPELX_OFFER.step1.historyDays} days with zero ERP credentials. 100%
-                credited toward Step 2 ({CUPELX_OFFER.step2.pricingLabel}) within{" "}
-                {CUPELX_OFFER.step1.creditWindowDays} days, or{" "}
-                {CUPELX_OFFER.step1.refundGuaranteeCopy} Supported ERPs:{" "}
-                {SUPPORTED_ERPS.join(", ")}. Step 3 ({CUPELX_OFFER.step3.name}):{" "}
-                {CUPELX_OFFER.step3.pricingLabel}.
-              </p>
-              <div className="mt-3">
-                <a
-                  href={PRINCIPAL_PROFILE.cupelxDiagnosticUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="spring-btn inline-flex min-h-[40px] items-center gap-2 rounded-[8px] bg-[#C94B35] px-4 py-2 text-xs font-semibold text-[#FAF8F3] no-underline"
-                >
-                  <span>Book 72-hour packet audit</span>
-                  <IconArrowUpRight />
-                </a>
-              </div>
             </div>
 
-            {/* Door 2: Direct Principal Contact */}
-            <div className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] p-4">
-              <div className="font-mono text-xs uppercase tracking-wider text-[var(--accent-brass-text)]">
-                Door 02 | Direct Principal Contact
+            <p className="mt-4 mb-0 max-w-[64ch] text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-[15px]">
+              Pairing language and vision models with deterministic solvers, cryptographic
+              verifiers, and native desktop engines.
+            </p>
+
+            {/* Single-Line Verification Trace Bar */}
+            <div className="mt-4">
+              <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/90 p-1">
+                {CONDUCTOR_PIPELINE.map((stage, idx) => {
+                  const selected = activePipelineStep === stage.step;
+                  return (
+                    <div key={stage.step} className="inline-flex items-center">
+                      <button
+                        type="button"
+                        aria-expanded={selected}
+                        onClick={() => {
+                          playMechanicalTick("click", soundEnabled);
+                          setActivePipelineStep((cur) => (cur === stage.step ? null : stage.step));
+                        }}
+                        className={`inline-flex min-h-[30px] items-center gap-1.5 rounded-[6px] px-2 py-1 font-mono text-[11px] transition-colors duration-150 ${
+                          selected
+                            ? "bg-[var(--control-active-bg)] font-semibold text-[var(--control-active-ink)]"
+                            : "text-[var(--ink-secondary)] hover:bg-[var(--bg-well)] hover:text-[var(--ink-primary)]"
+                        }`}
+                      >
+                        <span className="opacity-65">{stage.step}</span>
+                        <span>{stage.label}</span>
+                      </button>
+                      {idx < CONDUCTOR_PIPELINE.length - 1 ? (
+                        <span
+                          aria-hidden="true"
+                          className="px-0.5 font-mono text-[10px] text-[var(--border-strong)]"
+                        >
+                          -&gt;
+                        </span>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
-              <h2 className="font-display mt-1 mb-0 text-xl text-[var(--ink-primary)]">
-                {PRINCIPAL_PROFILE.formalName}
-              </h2>
-              <p className="mt-2 mb-0 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                Direct engineering inquiries, technical architecture reviews, and agent
-                integration notes. Machine discovery files are live at{" "}
-                <a
-                  href="/llms.txt"
-                  className="font-mono text-[var(--ink-primary)] underline"
-                >
-                  /llms.txt
-                </a>{" "}
-                and{" "}
-                <a
-                  href="/agents.json"
-                  className="font-mono text-[var(--ink-primary)] underline"
-                >
-                  /agents.json
-                </a>
-                .
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playMechanicalTick("snap", soundEnabled);
-                    void handleCopyText(PRINCIPAL_PROFILE.email, "email");
-                  }}
-                  className="spring-btn inline-flex min-h-[40px] items-center gap-2 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 font-mono text-xs font-medium text-[var(--ink-primary)]"
-                >
-                  <IconCopy />
-                  <span>Copy {PRINCIPAL_PROFILE.email}</span>
-                </button>
-                <a
-                  href={PRINCIPAL_PROFILE.linkedin}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="spring-btn inline-flex min-h-[40px] items-center gap-2 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 font-mono text-xs font-medium text-[var(--ink-primary)] no-underline"
-                >
-                  <span>LinkedIn</span>
-                  <IconArrowUpRight />
-                </a>
-                <a
-                  href={PRINCIPAL_PROFILE.github}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="spring-btn inline-flex min-h-[40px] items-center gap-2 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 font-mono text-xs font-medium text-[var(--ink-primary)] no-underline"
-                >
-                  <span>GitHub</span>
-                  <IconArrowUpRight />
-                </a>
-              </div>
+
+              {activeStageObj ? (
+                <div className="mt-2 rounded-[7px] border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 py-2 font-mono text-[11px] text-[var(--ink-secondary)]">
+                  <span className="font-semibold text-[var(--ink-primary)]">
+                    {activeStageObj.step} {activeStageObj.label}:
+                  </span>{" "}
+                  {activeStageObj.detail}
+                </div>
+              ) : null}
             </div>
           </div>
+        </section>
 
-          <div className="mt-4 grid grid-cols-1 gap-2 border-t border-[var(--border-hairline)] pt-4 text-xs text-[var(--ink-secondary)] sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+        {/* Main Spine Viewport: Either Agent Markdown View or 4 Direct-Manipulation Stages */}
+        <main>
+          {viewMode === "markdown" ? (
+            <section
+              aria-label="Agent Markdown representation"
+              className="spine-crosshair border-b border-[var(--border-hairline)] px-4 py-6 sm:px-8 sm:py-8"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
+                <div>
+                  <div
+                    data-numeric-readout="true"
+                    className="font-mono text-xs font-medium uppercase tracking-wider text-[var(--ink-primary)] tabular-nums"
+                  >
+                    Edge Markdown Representation ({markdownTokens} tokens)
+                  </div>
+                  <div className="mt-1 font-mono text-[11px] text-[var(--ink-secondary)]">
+                    curl -H &quot;Accept: text/markdown&quot; {SITE_URL}/
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playMechanicalTick("snap", soundEnabled);
+                      void handleCopyText(markdownContent, "Markdown dossier");
+                    }}
+                    className="spring-btn inline-flex min-h-[36px] items-center gap-2 rounded-[8px] bg-[var(--control-active-bg)] px-3.5 py-1.5 font-mono text-xs font-medium text-[var(--control-active-ink)]"
+                  >
+                    <IconCopy className="h-3.5 w-3.5" />
+                    <span>Copy Markdown</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playMechanicalTick("click", soundEnabled);
+                      setViewMode("human");
+                    }}
+                    className="spring-btn inline-flex min-h-[36px] items-center gap-2 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3.5 py-1.5 font-mono text-xs font-medium text-[var(--ink-primary)]"
+                  >
+                    <IconCodeFile className="h-3.5 w-3.5" />
+                    <span>Interactive Lab</span>
+                  </button>
+                </div>
+              </div>
+              <pre className="mt-4 overflow-x-auto whitespace-pre-wrap rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 font-mono text-xs leading-relaxed text-[var(--ink-primary)]">
+                {markdownContent}
+              </pre>
+            </section>
+          ) : (
             <div>
-              {PRINCIPAL_PROFILE.colophonEn} (
-              <span dir="rtl" lang="ar" className="font-arabic">
-                {PRINCIPAL_PROFILE.colophonAr}
-              </span>
-              )
+              <InstrumentCupelX soundEnabled={soundEnabled} />
+              <InstrumentMansoub soundEnabled={soundEnabled} theme={theme} />
+              <InstrumentForensics soundEnabled={soundEnabled} />
+              <InstrumentAmirFlow soundEnabled={soundEnabled} />
             </div>
-            <div className="font-mono text-[11px]">
-              {copiedNotice ? copiedNotice : `Site URL: ${SITE_URL}`}
+          )}
+        </main>
+
+        {/* Quiet Single-Line Personal Colophon */}
+        <footer className="px-4 pt-6 pb-24 sm:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--ink-secondary)]">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <span className="font-semibold text-[var(--ink-primary)]">
+                {PRINCIPAL_PROFILE.name}
+              </span>
+              <a
+                href={PRINCIPAL_PROFILE.cupelxUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ink-secondary)] no-underline hover:text-[var(--ink-primary)]"
+              >
+                <span>CupelX</span>
+                <IconArrowUpRight className="h-3 w-3" />
+              </a>
+              <a
+                href={PRINCIPAL_PROFILE.mansoubLiveUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ink-secondary)] no-underline hover:text-[var(--ink-primary)]"
+              >
+                <span>Mansoub</span>
+                <IconArrowUpRight className="h-3 w-3" />
+              </a>
+              <a
+                href={PRINCIPAL_PROFILE.github}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ink-secondary)] no-underline hover:text-[var(--ink-primary)]"
+              >
+                <span>GitHub</span>
+                <IconArrowUpRight className="h-3 w-3" />
+              </a>
+              <a
+                href={PRINCIPAL_PROFILE.linkedin}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ink-secondary)] no-underline hover:text-[var(--ink-primary)]"
+              >
+                <span>LinkedIn</span>
+                <IconArrowUpRight className="h-3 w-3" />
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  playMechanicalTick("snap", soundEnabled);
+                  void handleCopyText(PRINCIPAL_PROFILE.email, "email");
+                }}
+                className="inline-flex items-center gap-1 rounded-[5px] font-mono text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+              >
+                <span>{PRINCIPAL_PROFILE.email}</span>
+                <IconCopy className="h-3 w-3" />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-3 font-mono text-[11px]">
+              {copiedNotice ? (
+                <span className="text-[var(--ink-primary)]">{copiedNotice}</span>
+              ) : (
+                <>
+                  <a
+                    href="/llms.txt"
+                    className="text-[var(--ink-secondary)] no-underline hover:text-[var(--ink-primary)]"
+                  >
+                    /llms.txt
+                  </a>
+                  <a
+                    href="/agents.json"
+                    className="text-[var(--ink-secondary)] no-underline hover:text-[var(--ink-primary)]"
+                  >
+                    /agents.json
+                  </a>
+                  <span data-numeric-readout="true" className="tabular-nums text-[var(--ink-tertiary)]">
+                    {commitStamp}
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </footer>
-      </main>
+      </div>
 
       <FloatingDock
         theme={theme}
         viewMode={viewMode}
         soundEnabled={soundEnabled}
+        activeInstrument={activeInstrument}
         onToggleTheme={handleToggleTheme}
         onToggleViewMode={handleToggleViewMode}
         onToggleSound={handleToggleSound}

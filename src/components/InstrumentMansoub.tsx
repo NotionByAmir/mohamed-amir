@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type PointerEvent } from "react";
 import { playMechanicalTick } from "../lib/audioFoley";
 import {
   MANSOUB_PRESETS,
@@ -8,20 +8,38 @@ import {
   type MansoubPresetKey,
   type MansoubScenarioInput,
 } from "../lib/instruments";
+import { useSpringArray } from "../lib/motion";
 import { PRINCIPAL_PROFILE } from "../lib/siteConfig";
 import { IconArrowUpRight } from "./Icons";
-import { PatternSchematic } from "./PatternSchematic";
+import { PatternSchematicPanel, PatternSchematicTrigger } from "./PatternSchematic";
+import { SpringSegmentedControl } from "./SpringSegmentedControl";
+import { VernierTrack } from "./VernierTrack";
 
 interface InstrumentMansoubProps {
   soundEnabled: boolean;
   theme: "light" | "dark";
 }
 
+const SVG_W = 760;
+const SVG_H = 264;
+const PAD_L = 48;
+const PAD_R = 24;
+const PAD_T = 26;
+const PAD_B = 34;
+const PLOT_W = SVG_W - PAD_L - PAD_R;
+const PLOT_H = SVG_H - PAD_T - PAD_B;
+const NAIVE_PATH = [81.2, 77.0, 73.1, 69.5, 66.2] as const;
+
 export function InstrumentMansoub({ soundEnabled, theme }: InstrumentMansoubProps) {
   const [mode, setMode] = useState<GateMode>("gate");
   const [activePreset, setActivePreset] = useState<MansoubPresetKey>("post_imf");
-  const [scenario, setScenario] = useState<MansoubScenarioInput>(MANSOUB_PRESETS.post_imf);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [scenario, setScenario] = useState<MansoubScenarioInput>({
+    ...MANSOUB_PRESETS.post_imf,
+    pbDeltaPct: 0,
+  });
+  const [hoverIdx, setHoverIdx] = useState<number>(4);
+  const [schematicOpen, setSchematicOpen] = useState(false);
+  const svgRef = useRef<SVGSVGElement | null>(null);
 
   const { sim, solveUs } = useMemo(() => {
     const t0 = typeof performance !== "undefined" ? performance.now() : 0;
@@ -30,219 +48,141 @@ export function InstrumentMansoub({ soundEnabled, theme }: InstrumentMansoubProp
     return { sim: result, solveUs: Math.max(120, Math.round((t1 - t0) * 1000)) };
   }, [scenario]);
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+  const targetDebtSeries = useMemo(() => sim.rows.map((r) => r.debtPctGdp), [sim.rows]);
+  const targetDarSeries = useMemo(() => sim.rows.map((r) => r.dar95PctGdp), [sim.rows]);
 
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
+  const animatedDebt = useSpringArray(targetDebtSeries, { stiffness: 220, damping: 24 });
+  const animatedDar = useSpringArray(targetDarSeries, { stiffness: 220, damping: 24 });
 
-    const padL = 44;
-    const padR = 20;
-    const padT = 22;
-    const padB = 34;
-    const plotW = w - padL - padR;
-    const plotH = h - padT - padB;
+  const minY = 58;
+  const maxY = Math.max(94, Math.ceil((sim.fy30Dar95Pct + 4) / 5) * 5);
 
-    const minY = 58;
-    const maxY = Math.max(94, Math.ceil((sim.fy30Dar95Pct + 4) / 5) * 5);
+  const toX = (idx: number) => PAD_L + (idx / 4) * PLOT_W;
+  const toY = (val: number) => PAD_T + ((maxY - val) / (maxY - minY)) * PLOT_H;
 
-    const toX = (idx: number) => padL + (idx / 4) * plotW;
-    const toY = (val: number) => padT + ((maxY - val) / (maxY - minY)) * plotH;
+  const debtLinePath = animatedDebt
+    .map((val, idx) => `${idx === 0 ? "M" : "L"} ${toX(idx).toFixed(1)} ${toY(val).toFixed(1)}`)
+    .join(" ");
 
-    const gridInk = theme === "dark" ? "rgba(242, 238, 227, 0.14)" : "rgba(27, 36, 35, 0.14)";
-    const labelInk = theme === "dark" ? "#B0B8B5" : "#4A5452";
-    const lineInk = theme === "dark" ? "#F2EEE3" : "#1B2423";
+  const darLinePath = animatedDar
+    .map((val, idx) => `${idx === 0 ? "M" : "L"} ${toX(idx).toFixed(1)} ${toY(val).toFixed(1)}`)
+    .join(" ");
 
-    // Horizontal reference ticks
-    ctx.font = "11px 'JetBrains Mono', monospace";
-    for (let yVal = 60; yVal <= maxY; yVal += 10) {
-      const y = toY(yVal);
-      ctx.strokeStyle = gridInk;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(padL, y);
-      ctx.lineTo(w - padR, y);
-      ctx.stroke();
+  const darFanPolygon = [
+    ...animatedDar.map((val, idx) => `${toX(idx).toFixed(1)},${toY(val).toFixed(1)}`),
+    ...animatedDebt
+      .slice()
+      .reverse()
+      .map((val, revIdx) => {
+        const idx = animatedDebt.length - 1 - revIdx;
+        return `${toX(idx).toFixed(1)},${toY(val).toFixed(1)}`;
+      }),
+  ].join(" ");
 
-      ctx.fillStyle = labelInk;
-      ctx.fillText(`${yVal}%`, 6, y + 4);
+  const naiveLinePath = NAIVE_PATH.map(
+    (val, idx) => `${idx === 0 ? "M" : "L"} ${toX(idx).toFixed(1)} ${toY(val).toFixed(1)}`,
+  ).join(" ");
+
+  const ceilY = toY(sim.debtCeilingPct);
+  const activeRow = sim.rows[hoverIdx] ?? sim.rows[4];
+  const activeX = toX(hoverIdx);
+  const activeDebtY = toY(
+    mode === "naive" ? (NAIVE_PATH[hoverIdx] ?? 66.2) : (animatedDebt[hoverIdx] ?? sim.fy30DebtPct),
+  );
+
+  const handleSvgPointer = (e: PointerEvent<SVGSVGElement>) => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const relX = ((e.clientX - rect.left) / rect.width) * SVG_W;
+    const norm = Math.min(1, Math.max(0, (relX - PAD_L) / PLOT_W));
+    const idx = Math.min(4, Math.max(0, Math.round(norm * 4)));
+    if (idx !== hoverIdx) {
+      setHoverIdx(idx);
     }
-
-    // 69.5% FY30 Ceiling Dashed Line
-    const ceilY = toY(sim.debtCeilingPct);
-    ctx.save();
-    ctx.setLineDash([5, 4]);
-    ctx.strokeStyle = "#B8A56A";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(padL, ceilY);
-    ctx.lineTo(w - padR, ceilY);
-    ctx.stroke();
-    ctx.restore();
-
-    ctx.fillStyle = theme === "dark" ? "#B8A56A" : "#856318";
-    ctx.fillText("69.5% FY30 CEILING", padL + 6, ceilY - 6);
-
-    if (mode === "naive") {
-      // Naive LLM flat optimistic line
-      ctx.save();
-      ctx.setLineDash([3, 3]);
-      ctx.strokeStyle = "#C94B35";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      [81.2, 77.0, 73.1, 69.5, 66.2].forEach((val, idx) => {
-        const x = toX(idx);
-        const y = toY(val);
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-      ctx.restore();
-    } else {
-      // Skewed-t DaR95 Tail Band
-      ctx.fillStyle = "rgba(201, 75, 53, 0.16)";
-      ctx.beginPath();
-      sim.rows.forEach((row, idx) => {
-        const x = toX(idx);
-        const y = toY(row.dar95PctGdp);
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      for (let i = sim.rows.length - 1; i >= 0; i--) {
-        const row = sim.rows[i];
-        if (!row) continue;
-        ctx.lineTo(toX(i), toY(row.debtPctGdp));
-      }
-      ctx.closePath();
-      ctx.fill();
-
-      // DaR95 upper boundary
-      ctx.strokeStyle = "#C94B35";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      sim.rows.forEach((row, idx) => {
-        const x = toX(idx);
-        const y = toY(row.dar95PctGdp);
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-
-      // Deterministic Debt Path
-      ctx.strokeStyle = lineInk;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      sim.rows.forEach((row, idx) => {
-        const x = toX(idx);
-        const y = toY(row.debtPctGdp);
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-
-      // Points
-      sim.rows.forEach((row, idx) => {
-        const x = toX(idx);
-        const y = toY(row.debtPctGdp);
-        ctx.fillStyle = row.debtPctGdp > sim.debtCeilingPct ? "#C94B35" : "#10B981";
-        ctx.beginPath();
-        ctx.arc(x, y, 4, 0, Math.PI * 2);
-        ctx.fill();
-      });
-    }
-
-    // X-Axis Fiscal Years
-    ctx.fillStyle = labelInk;
-    sim.rows.forEach((row, idx) => {
-      ctx.fillText(row.fiscalYear, toX(idx) - 14, h - 10);
-    });
-  }, [sim, mode, theme]);
+  };
 
   const applyPreset = (key: MansoubPresetKey) => {
     playMechanicalTick("snap", soundEnabled);
     setActivePreset(key);
-    setScenario(MANSOUB_PRESETS[key]);
+    setScenario({ ...MANSOUB_PRESETS[key], pbDeltaPct: 0 });
   };
+
+  const yTicks: number[] = [];
+  for (let y = 60; y <= maxY; y += 10) {
+    yTicks.push(y);
+  }
+
+  const pbDisplay = (5.0 + (scenario.pbDeltaPct ?? 0)).toFixed(1);
+  const lineInk = theme === "dark" ? "#F3F4F6" : "#111315";
+  const gridInk = theme === "dark" ? "rgba(255,255,255,0.10)" : "rgba(17,19,21,0.10)";
+  const labelInk = theme === "dark" ? "#A0A6B4" : "#525866";
+
+  const tooltipLeftSide = hoverIdx >= 3;
+  const tooltipX = tooltipLeftSide ? activeX - 188 : activeX + 14;
 
   return (
     <section
       id="instrument-02"
       aria-labelledby="heading-instrument-02"
-      className="crop-frame rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 md:p-6"
+      className="spine-crosshair border-b border-[var(--border-hairline)] px-4 py-7 sm:px-8 sm:py-9"
     >
-      <span className="crop-mark crop-tl" aria-hidden="true" />
-      <span className="crop-mark crop-tr" aria-hidden="true" />
-      <span className="crop-mark crop-bl" aria-hidden="true" />
-      <span className="crop-mark crop-br" aria-hidden="true" />
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Right/Top Narrative + Controls */}
-        <div className="min-w-0 space-y-4 lg:col-span-5">
-          <div>
-            <div className="font-mono text-xs uppercase tracking-widest text-[var(--accent-brass-text)]">
-              02 / Mansoub (DEC-03)
-            </div>
-            <h2
-              id="heading-instrument-02"
-              className="font-display mt-1 mb-0 text-2xl leading-tight text-[var(--ink-primary)]"
-            >
-              Post-IMF sovereign fiscal shock &amp; 69.5% debt solver
-            </h2>
-          </div>
-
-          <p className="m-0 text-sm text-[var(--ink-secondary)]">
-            Free-text macro commentary drops Stock-Flow Adjustments and FX debt revaluation.
-            Mansoub enforces {MANSOUB_VERIFIED_METRICS.equationsCount} deterministic equations and{" "}
-            {MANSOUB_VERIFIED_METRICS.solverEngine} ({MANSOUB_VERIFIED_METRICS.solveTimeMs} ms core
-            solve) grounded in {MANSOUB_VERIFIED_METRICS.officialDocuments} official documents across{" "}
-            {MANSOUB_VERIFIED_METRICS.institutions} institutions and{" "}
-            {MANSOUB_VERIFIED_METRICS.pdfProofs} visual PDF proofs.
-          </p>
-
-          {/* [Naive LLM | Deterministic Gate] Switch */}
-          <div
-            role="group"
-            aria-label="Mansoub solver mode"
-            className="grid grid-cols-2 gap-2 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] p-1.5"
+      {/* Minimal Editorial Top Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="font-mono text-xs font-semibold text-[var(--ink-tertiary)]">02</span>
+          <h2
+            id="heading-instrument-02"
+            className="m-0 text-lg font-semibold tracking-[-0.02em] text-[var(--ink-primary)] sm:text-xl"
           >
-            <button
-              type="button"
-              aria-pressed={mode === "naive"}
-              onClick={() => {
-                playMechanicalTick("veto", soundEnabled);
-                setMode("naive");
-              }}
-              className={`min-h-[40px] rounded-[6px] px-3 py-2 font-mono text-xs font-medium ${
-                mode === "naive"
-                  ? "bg-[var(--vault-bg)] text-[var(--vault-ink)]"
-                  : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-              }`}
-            >
-              Naive LLM
-            </button>
-            <button
-              type="button"
-              aria-pressed={mode === "gate"}
-              onClick={() => {
-                playMechanicalTick("snap", soundEnabled);
-                setMode("gate");
-              }}
-              className={`min-h-[40px] rounded-[6px] px-3 py-2 font-mono text-xs font-semibold ${
-                mode === "gate"
-                  ? "bg-[#C94B35] text-[#FAF8F3]"
-                  : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-              }`}
-            >
-              Deterministic Gate
-            </button>
-          </div>
+            Mansoub (DEC-03)
+          </h2>
+          <a
+            href={PRINCIPAL_PROFILE.mansoubLiveUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ink-secondary)] no-underline hover:text-[var(--ink-primary)]"
+          >
+            <span>Live simulator</span>
+            <IconArrowUpRight className="h-3 w-3" />
+          </a>
+        </div>
 
-          {/* Preset Selector */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <SpringSegmentedControl
+            size="sm"
+            ariaLabel="Mansoub solver mode"
+            value={mode}
+            options={[
+              { value: "naive", label: "Naive LLM" },
+              { value: "gate", label: "Deterministic Gate" },
+            ]}
+            onChange={(next) => {
+              playMechanicalTick(next === "naive" ? "veto" : "snap", soundEnabled);
+              setMode(next);
+            }}
+          />
+          <PatternSchematicTrigger
+            open={schematicOpen}
+            onToggle={() => setSchematicOpen((o) => !o)}
+            soundEnabled={soundEnabled}
+          />
+        </div>
+      </div>
+
+      <p data-intro-copy="true" className="mt-2.5 mb-0 max-w-[68ch] text-sm text-[var(--ink-secondary)]">
+        Seven-parameter sovereign debt solver pairing six macroeconomic equations with HiGHS
+        optimization and Skewed-t tail risk bounds.
+      </p>
+
+      {schematicOpen ? <PatternSchematicPanel kind="mansoub" /> : null}
+
+      {/* Full-Width Direct-Manipulation Trajectory & Vernier Stage */}
+      <div className="mt-5 overflow-hidden rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
+        {/* Top Bezel: Presets + Live Telemetry */}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-hairline)] bg-[var(--bg-well)] px-4 py-3.5">
+          <div className="flex flex-wrap gap-1.5">
             {(
               [
                 ["baseline", "Baseline"],
@@ -256,10 +196,10 @@ export function InstrumentMansoub({ soundEnabled, theme }: InstrumentMansoubProp
                 type="button"
                 aria-pressed={activePreset === key}
                 onClick={() => applyPreset(key)}
-                className={`min-h-[38px] rounded-[6px] border px-2.5 py-2 font-mono text-[11px] font-medium ${
+                className={`min-h-[32px] rounded-[7px] border px-3 font-mono text-[11px] font-medium transition-colors ${
                   activePreset === key
-                    ? "border-[#C94B35] bg-[#C94B35] text-[#FAF8F3]"
-                    : "border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-primary)]"
+                    ? "border-[var(--control-active-bg)] bg-[var(--control-active-bg)] text-[var(--control-active-ink)]"
+                    : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
                 }`}
               >
                 {label}
@@ -267,177 +207,295 @@ export function InstrumentMansoub({ soundEnabled, theme }: InstrumentMansoubProp
             ))}
           </div>
 
-          {/* Interactive Shock Sliders */}
-          <div className="space-y-3 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3.5">
+          <div className="flex flex-wrap items-center gap-5">
             <div>
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center text-xs">
-                <label htmlFor="mansoub-brent" className="font-medium text-[var(--ink-primary)]">
-                  Brent crude shock
-                </label>
-                <span className="font-mono font-semibold text-[var(--ink-primary)]">
-                  +${scenario.brent}/bbl
-                </span>
+              <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-secondary)]">
+                FY30 Debt / GDP
               </div>
-              <input
-                id="mansoub-brent"
-                type="range"
-                min={0}
-                max={40}
-                step={1}
-                value={scenario.brent}
-                onChange={(e) =>
-                  setScenario((prev) => ({ ...prev, brent: Number(e.target.value) }))
-                }
-                className="ledger-range mt-2"
-              />
+              <div
+                data-testid="mansoub-fy30-debt"
+                data-numeric-readout="true"
+                className={`font-mono text-lg font-bold tabular-nums ${
+                  mode === "gate" && sim.exceedsCeiling
+                    ? "text-[var(--signal-crimson)]"
+                    : "text-[var(--signal-emerald)]"
+                }`}
+              >
+                {mode === "naive" ? "66.20%" : `${sim.fy30DebtPct.toFixed(2)}%`}
+              </div>
             </div>
 
             <div>
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center text-xs">
-                <label htmlFor="mansoub-rate" className="font-medium text-[var(--ink-primary)]">
-                  Global policy rate
-                </label>
-                <span className="font-mono font-semibold text-[var(--ink-primary)]">
-                  +{scenario.rateBps} bps
-                </span>
+              <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-secondary)]">
+                Skewed-t DaR95
               </div>
-              <input
-                id="mansoub-rate"
-                type="range"
-                min={0}
-                max={200}
-                step={5}
-                value={scenario.rateBps}
-                onChange={(e) =>
-                  setScenario((prev) => ({ ...prev, rateBps: Number(e.target.value) }))
-                }
-                className="ledger-range mt-2"
-              />
+              <div
+                data-numeric-readout="true"
+                className="font-mono text-lg font-bold tabular-nums text-[var(--ink-primary)]"
+              >
+                {mode === "naive" ? "Unbounded" : `${sim.fy30Dar95Pct.toFixed(2)}%`}
+              </div>
             </div>
 
             <div>
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center text-xs">
-                <label htmlFor="mansoub-fx" className="font-medium text-[var(--ink-primary)]">
-                  FX depreciation pulse
-                </label>
-                <span className="font-mono font-semibold text-[var(--ink-primary)]">
-                  +{scenario.fxPct}%
-                </span>
+              <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-secondary)]">
+                Primary Bal
               </div>
-              <input
-                id="mansoub-fx"
-                type="range"
-                min={0}
-                max={20}
-                step={1}
-                value={scenario.fxPct}
-                onChange={(e) =>
-                  setScenario((prev) => ({ ...prev, fxPct: Number(e.target.value) }))
-                }
-                className="ledger-range mt-2"
-              />
+              <div
+                data-numeric-readout="true"
+                className="font-mono text-lg font-bold tabular-nums text-[var(--ink-primary)]"
+              >
+                {pbDisplay}%
+              </div>
             </div>
 
-            <div>
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center text-xs">
-                <label htmlFor="mansoub-gw" className="font-medium text-[var(--ink-primary)]">
-                  Renewables offset ($200M/GW)
-                </label>
-                <span className="font-mono font-semibold text-[var(--ink-primary)]">
-                  +{scenario.renewGw} GW
-                </span>
+            <div className="hidden sm:block">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-secondary)]">
+                Solve Telemetry
               </div>
-              <input
-                id="mansoub-gw"
-                type="range"
-                min={0}
-                max={10}
-                step={1}
-                value={scenario.renewGw}
-                onChange={(e) =>
-                  setScenario((prev) => ({ ...prev, renewGw: Number(e.target.value) }))
-                }
-                className="ledger-range mt-2"
-              />
+              <div
+                data-numeric-readout="true"
+                className="font-mono text-xs font-semibold tabular-nums text-[var(--ink-secondary)]"
+              >
+                {MANSOUB_VERIFIED_METRICS.solveTimeMs} ms HiGHS · {solveUs} us
+              </div>
             </div>
           </div>
-
-          <PatternSchematic kind="mansoub" soundEnabled={soundEnabled} />
-
-          <a
-            href={PRINCIPAL_PROFILE.mansoubLiveUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="spring-btn inline-flex min-h-[40px] items-center gap-2 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3.5 py-2 text-xs font-medium text-[var(--ink-primary)] no-underline"
-          >
-            <span>Open Mansoub DEC-03 sandbox</span>
-            <IconArrowUpRight />
-          </a>
         </div>
 
-        {/* Left/Bottom Live Trajectory Canvas & Telemetry */}
-        <div className="min-w-0 space-y-3 lg:col-span-7">
-          <div className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] p-4">
-            <div className="grid grid-cols-2 gap-3 pb-3 sm:grid-cols-4">
-              <div className="rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
-                <div className="font-mono text-[10px] uppercase text-[var(--ink-secondary)]">
-                  FY30 Debt / GDP
-                </div>
-                <div
-                  data-testid="mansoub-fy30-debt"
-                  className={`font-mono text-xl font-bold tabular-nums ${
-                    mode === "gate" && sim.exceedsCeiling
-                      ? "text-[#C94B35]"
-                      : "text-[var(--accent-emerald-text)]"
-                  }`}
-                >
-                  {mode === "naive" ? "66.20%" : `${sim.fy30DebtPct.toFixed(2)}%`}
-                </div>
-              </div>
-              <div className="rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
-                <div className="font-mono text-[10px] uppercase text-[var(--ink-secondary)]">
-                  Skewed-t DaR95
-                </div>
-                <div className="font-mono text-xl font-bold tabular-nums text-[var(--ink-primary)]">
-                  {mode === "naive" ? "Unbounded" : `${sim.fy30Dar95Pct.toFixed(2)}%`}
-                </div>
-              </div>
-              <div className="rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
-                <div className="font-mono text-[10px] uppercase text-[var(--ink-secondary)]">
-                  FY27 Fiscal Space
-                </div>
-                <div className="font-mono text-xl font-bold tabular-nums text-[var(--ink-primary)]">
-                  {sim.fy27FiscalSpaceEgpB.toFixed(0)} B
-                </div>
-              </div>
-              <div className="rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
-                <div className="font-mono text-[10px] uppercase text-[var(--ink-secondary)]">
-                  Browser Solve
-                </div>
-                <div className="font-mono text-xl font-bold tabular-nums text-[var(--accent-brass-text)]">
-                  {solveUs} us
-                </div>
-              </div>
-            </div>
+        {/* Magnetic Crosshair Morphing SVG Fan Canvas */}
+        <div className="bg-[var(--bg-surface)] px-3 pt-3 pb-2 sm:px-4">
+          <svg
+            ref={svgRef}
+            viewBox={`0 0 ${SVG_W} ${SVG_H}`}
+            onPointerMove={handleSvgPointer}
+            onPointerDown={handleSvgPointer}
+            role="img"
+            aria-label="Mansoub DEC-03 FY26 to FY30 Debt-to-GDP trajectory and Skewed-t DaR95 fan"
+            className="h-auto w-full cursor-crosshair select-none"
+          >
+            {/* Horizontal Reference Hairlines */}
+            {yTicks.map((yVal) => {
+              const y = toY(yVal);
+              return (
+                <g key={yVal}>
+                  <line x1={PAD_L} y1={y} x2={SVG_W - PAD_R} y2={y} stroke={gridInk} strokeWidth="1" />
+                  <text
+                    x={8}
+                    y={y + 4}
+                    fill={labelInk}
+                    fontSize="11"
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    {`${yVal}%`}
+                  </text>
+                </g>
+              );
+            })}
 
-            <canvas
-              ref={canvasRef}
-              width={620}
-              height={260}
-              aria-label="Mansoub DEC-03 5-year Debt-to-GDP trajectory and DaR95 tail band"
-              className="h-[230px] w-full rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)]"
+            {/* 69.5% FY30 Ceiling Dashed Reference */}
+            <line
+              x1={PAD_L}
+              y1={ceilY}
+              x2={SVG_W - PAD_R}
+              y2={ceilY}
+              stroke={labelInk}
+              strokeWidth="1.25"
+              strokeDasharray="5 4"
+            />
+            <text
+              x={PAD_L + 6}
+              y={ceilY - 6}
+              fill={labelInk}
+              fontSize="10"
+              fontFamily="JetBrains Mono, monospace"
+            >
+              69.5% FY30 CEILING
+            </text>
+
+            {mode === "naive" ? (
+              <path
+                d={naiveLinePath}
+                fill="none"
+                stroke="var(--signal-crimson-border)"
+                strokeWidth="2.5"
+                strokeDasharray="4 4"
+              />
+            ) : (
+              <>
+                <polygon points={darFanPolygon} fill="rgba(220, 38, 38, 0.13)" />
+                <path
+                  d={darLinePath}
+                  fill="none"
+                  stroke="var(--signal-crimson-border)"
+                  strokeWidth="1.5"
+                />
+                <path d={debtLinePath} fill="none" stroke={lineInk} strokeWidth="2.5" />
+
+                {sim.rows.map((row, idx) => {
+                  const cx = toX(idx);
+                  const cy = toY(animatedDebt[idx] ?? row.debtPctGdp);
+                  const above = row.debtPctGdp > sim.debtCeilingPct;
+                  return (
+                    <circle
+                      key={row.fiscalYear}
+                      cx={cx}
+                      cy={cy}
+                      r={idx === hoverIdx ? 5.5 : 4}
+                      fill={above ? "var(--signal-crimson-border)" : "var(--signal-emerald)"}
+                      stroke="var(--bg-surface)"
+                      strokeWidth="1.5"
+                    />
+                  );
+                })}
+              </>
+            )}
+
+            {/* Magnetic Year Crosshair */}
+            <line
+              x1={activeX}
+              y1={PAD_T}
+              x2={activeX}
+              y2={SVG_H - PAD_B}
+              stroke={labelInk}
+              strokeWidth="1"
+              strokeDasharray="2 3"
+            />
+            <circle
+              cx={activeX}
+              cy={activeDebtY}
+              r={7}
+              fill="none"
+              stroke={lineInk}
+              strokeWidth="1.25"
+              strokeOpacity="0.45"
             />
 
-            <div className="mt-3 rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 font-mono text-xs text-[var(--ink-secondary)]">
-              {mode === "naive"
-                ? sim.naiveNarrative
-                : `Deterministic verdict: FY30 Debt ${sim.fy30DebtPct.toFixed(2)}% (${
-                    sim.exceedsCeiling ? "ABOVE" : "BELOW"
-                  } 69.5% ceiling) across ${MANSOUB_VERIFIED_METRICS.coreInvariants} invariants and ${
-                    MANSOUB_VERIFIED_METRICS.reconciledDivergences
-                  } reconciled divergences.`}
-            </div>
-          </div>
+            {/* Precision Inline Crosshair Readout Pill */}
+            {activeRow ? (
+              <g transform={`translate(${tooltipX}, ${PAD_T + 4})`}>
+                <rect
+                  x="0"
+                  y="0"
+                  width="174"
+                  height="56"
+                  rx="7"
+                  fill="var(--bg-canvas)"
+                  stroke="var(--border-strong)"
+                  strokeWidth="1"
+                />
+                <text
+                  x="10"
+                  y="17"
+                  fill="var(--ink-primary)"
+                  fontSize="11"
+                  fontWeight="600"
+                  fontFamily="JetBrains Mono, monospace"
+                >
+                  {mode === "naive"
+                    ? `${activeRow.fiscalYear} Naive: ${(NAIVE_PATH[hoverIdx] ?? 66.2).toFixed(1)}%`
+                    : `${activeRow.fiscalYear}: ${activeRow.debtPctGdp.toFixed(2)}% GDP`}
+                </text>
+                <text
+                  x="10"
+                  y="33"
+                  fill="var(--ink-secondary)"
+                  fontSize="10"
+                  fontFamily="JetBrains Mono, monospace"
+                >
+                  {mode === "naive"
+                    ? "DaR95 & SFA omitted"
+                    : `DaR95 ${activeRow.dar95PctGdp.toFixed(1)}% · ${
+                        activeRow.debtPctGdp > sim.debtCeilingPct ? "+" : ""
+                      }${(activeRow.debtPctGdp - sim.debtCeilingPct).toFixed(1)}pp`}
+                </text>
+                <text
+                  x="10"
+                  y="47"
+                  fill="var(--ink-secondary)"
+                  fontSize="10"
+                  fontFamily="JetBrains Mono, monospace"
+                >
+                  {`Space ${activeRow.fiscalSpaceEgpB.toFixed(0)} B EGP`}
+                </text>
+              </g>
+            ) : null}
+
+            {/* X-Axis Fiscal Years */}
+            {sim.rows.map((row, idx) => (
+              <text
+                key={row.fiscalYear}
+                x={toX(idx)}
+                y={SVG_H - 10}
+                textAnchor="middle"
+                fill={idx === hoverIdx ? lineInk : labelInk}
+                fontWeight={idx === hoverIdx ? "700" : "500"}
+                fontSize="11"
+                fontFamily="JetBrains Mono, monospace"
+              >
+                {row.fiscalYear}
+              </text>
+            ))}
+          </svg>
+        </div>
+
+        {/* Bottom Bezel Vernier Tracks (Zero raw HTML range inputs) */}
+        <div className="grid grid-cols-1 gap-3 border-t border-[var(--border-hairline)] bg-[var(--bg-well)] p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <VernierTrack
+            id="mansoub-fx"
+            label="FX Shock"
+            min={0}
+            max={20}
+            step={1}
+            value={scenario.fxPct}
+            formatValue={(v) => `+${v}%`}
+            onInteract={() => playMechanicalTick("click", soundEnabled)}
+            onChange={(fxPct) => setScenario((prev) => ({ ...prev, fxPct }))}
+          />
+          <VernierTrack
+            id="mansoub-rate"
+            label="Policy Rate"
+            min={0}
+            max={200}
+            step={5}
+            value={scenario.rateBps}
+            formatValue={(v) => `+${v} bps`}
+            onInteract={() => playMechanicalTick("click", soundEnabled)}
+            onChange={(rateBps) => setScenario((prev) => ({ ...prev, rateBps }))}
+          />
+          <VernierTrack
+            id="mansoub-pb"
+            label="Primary Balance"
+            min={-2}
+            max={2}
+            step={0.2}
+            value={scenario.pbDeltaPct ?? 0}
+            formatValue={(v) => `${(5.0 + v).toFixed(1)}%`}
+            onInteract={() => playMechanicalTick("click", soundEnabled)}
+            onChange={(pbDeltaPct) => setScenario((prev) => ({ ...prev, pbDeltaPct }))}
+          />
+          <VernierTrack
+            id="mansoub-brent"
+            label="Brent Oil"
+            min={0}
+            max={40}
+            step={1}
+            value={scenario.brent}
+            formatValue={(v) => `+$${v}/bbl`}
+            onInteract={() => playMechanicalTick("click", soundEnabled)}
+            onChange={(brent) => setScenario((prev) => ({ ...prev, brent }))}
+          />
+        </div>
+
+        {/* Deterministic Grounding Strip */}
+        <div className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5 font-mono text-[11px] text-[var(--ink-secondary)]">
+          {mode === "naive"
+            ? sim.naiveNarrative
+            : `FY30 Debt ${sim.fy30DebtPct.toFixed(2)}% (${
+                sim.exceedsCeiling ? "ABOVE" : "BELOW"
+              } 69.5% ceiling) · ${MANSOUB_VERIFIED_METRICS.officialDocuments} official docs · ${
+                MANSOUB_VERIFIED_METRICS.institutions
+              } institutions · ${MANSOUB_VERIFIED_METRICS.coreInvariants} invariants.`}
         </div>
       </div>
     </section>
