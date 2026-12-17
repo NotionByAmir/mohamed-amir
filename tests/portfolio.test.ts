@@ -3,6 +3,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import { onRequest } from "../functions/_middleware";
+import { playMechanicalTick } from "../src/lib/audioFoley";
 import {
   AMIRFLOW_METRICS,
   MANSOUB_PRESETS,
@@ -11,6 +12,7 @@ import {
   evaluateForensicsProbe,
   runMansoubSimulation,
 } from "../src/lib/instruments";
+import { buildZwjKashidaParts } from "../src/lib/kashida";
 import {
   estimateMarkdownTokens,
   renderPortfolioMarkdown,
@@ -334,5 +336,44 @@ describe("Content hygiene, personal identity lock, manifests, and bundle constra
       totalGz += zlib.gzipSync(fs.readFileSync(path.join(assetsDir, f)), { level: 9 }).length;
     }
     expect(totalGz).toBeLessThan(153600);
+  });
+
+  it("enforces media-src CSP, Cloudflare static route exclusions, self-hosted Fraunces, 60fps cinema assets, ZWJ kashida, and watchmaker foley", () => {
+    const headersTxt = fs.readFileSync(path.join(ROOT, "public/_headers"), "utf8");
+    const secHeadersTs = fs.readFileSync(path.join(ROOT, "functions/_security-headers.ts"), "utf8");
+    const routesJson = JSON.parse(
+      fs.readFileSync(path.join(ROOT, "public/_routes.json"), "utf8"),
+    ) as { exclude?: string[] };
+
+    expect(headersTxt).toContain("media-src 'self'");
+    expect(secHeadersTs).toContain("media-src 'self'");
+    expect(routesJson.exclude).toContain("/media/*");
+    expect(routesJson.exclude).toContain("/fonts/*");
+
+    for (const fontFile of [
+      "cupelx-fraunces-italic-latin.woff2",
+      "cupelx-fraunces-italic-latin-ext.woff2",
+      "cupelx-fraunces-normal-latin.woff2",
+    ]) {
+      const fp = path.join(ROOT, "public/fonts", fontFile);
+      expect(fs.existsSync(fp), `missing font ${fontFile}`).toBe(true);
+      expect(fs.statSync(fp).size).toBeGreaterThan(1000);
+    }
+
+    const videoPath = path.join(ROOT, "public/media/cupelx-cinema-loop.mp4");
+    const posterPath = path.join(ROOT, "public/media/cupelx-cinema-poster.webp");
+    expect(fs.existsSync(videoPath)).toBe(true);
+    expect(fs.existsSync(posterPath)).toBe(true);
+    expect(fs.statSync(videoPath).size).toBeLessThanOrEqual(1_677_721);
+
+    const kashida = buildZwjKashidaParts();
+    expect(kashida.rightSegment).toContain("\u200D");
+    expect(kashida.leftSegment).toContain("\u200D");
+    expect(kashida.rightSegment).not.toContain("\u0640");
+    expect(kashida.leftSegment).not.toContain("\u0640");
+
+    for (const kind of ["switch", "detent", "harmonic", "seal"] as const) {
+      expect(() => playMechanicalTick(kind, true)).not.toThrow();
+    }
   });
 });

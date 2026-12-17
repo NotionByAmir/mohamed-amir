@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { playMechanicalTick } from "../lib/audioFoley";
 import { PRINCIPAL_PROFILE } from "../lib/siteConfig";
+import type { SheetProjectId } from "./EngineeringSheet";
 import { IconArrowRight, IconArrowUpRight, IconCopy } from "./Icons";
 
 export interface PaletteAction {
@@ -18,7 +19,8 @@ interface CommandPaletteProps {
   viewMode: "human" | "markdown";
   soundEnabled: boolean;
   onClose: () => void;
-  onJumpInstrument: (id: string) => void;
+  onJumpSection: (id: string) => void;
+  onOpenSheet: (project: SheetProjectId) => void;
   onToggleTheme: () => void;
   onToggleViewMode: () => void;
   onToggleSound: () => void;
@@ -31,7 +33,8 @@ export function CommandPalette({
   viewMode,
   soundEnabled,
   onClose,
-  onJumpInstrument,
+  onJumpSection,
+  onOpenSheet,
   onToggleTheme,
   onToggleViewMode,
   onToggleSound,
@@ -44,32 +47,67 @@ export function CommandPalette({
   const actions = useMemo<PaletteAction[]>(
     () => [
       {
-        id: "jump-01",
-        group: "Instruments",
-        label: "01 CupelX Optical Discrepancy Loupe",
+        id: "jump-cupelx",
+        group: "Work",
+        label: "CupelX Cinema Stage",
         hint: "Jump",
-        run: () => onJumpInstrument("instrument-01"),
+        run: () => onJumpSection("work-cupelx"),
       },
       {
-        id: "jump-02",
-        group: "Instruments",
-        label: "02 Mansoub DEC-03 Fiscal Trajectory Canvas",
+        id: "jump-mansoub",
+        group: "Work",
+        label: "Mansoub Horizon Sculpture",
         hint: "Jump",
-        run: () => onJumpInstrument("instrument-02"),
+        run: () => onJumpSection("work-mansoub"),
       },
       {
-        id: "jump-03",
-        group: "Instruments",
-        label: "03 API-Forensics Protocol Analyzer",
+        id: "jump-forensics",
+        group: "Work",
+        label: "API-Forensics Optical Prism",
         hint: "Jump",
-        run: () => onJumpInstrument("instrument-03"),
+        run: () => onJumpSection("work-forensics"),
       },
       {
-        id: "jump-04",
-        group: "Instruments",
-        label: "04 AmirFlow Desktop Capsule & UIA Guard",
+        id: "jump-amirflow",
+        group: "Work",
+        label: "AmirFlow Floating Voice Capsule",
         hint: "Jump",
-        run: () => onJumpInstrument("instrument-04"),
+        run: () => onJumpSection("work-amirflow"),
+      },
+      {
+        id: "jump-craft",
+        group: "Work",
+        label: "Craft & Explorations (Kashida, Foley, Agent .md)",
+        hint: "Jump",
+        run: () => onJumpSection("craft"),
+      },
+      {
+        id: "sheet-cupelx",
+        group: "Field Notes",
+        label: "Open CupelX Field Notes",
+        hint: "Sheet",
+        run: () => onOpenSheet("cupelx"),
+      },
+      {
+        id: "sheet-mansoub",
+        group: "Field Notes",
+        label: "Open Mansoub Field Notes",
+        hint: "Sheet",
+        run: () => onOpenSheet("mansoub"),
+      },
+      {
+        id: "sheet-forensics",
+        group: "Field Notes",
+        label: "Open API-Forensics Field Notes",
+        hint: "Sheet",
+        run: () => onOpenSheet("forensics"),
+      },
+      {
+        id: "sheet-amirflow",
+        group: "Field Notes",
+        label: "Open AmirFlow Field Notes",
+        hint: "Sheet",
+        run: () => onOpenSheet("amirflow"),
       },
       {
         id: "copy-email",
@@ -81,7 +119,7 @@ export function CommandPalette({
       {
         id: "toggle-md",
         group: "Surface",
-        label: viewMode === "human" ? "Switch to Agent .md view" : "Switch to Interactive Lab view",
+        label: viewMode === "human" ? "Switch to Agent .md view" : "Switch to Gallery view",
         hint: "Toggle",
         run: () => onToggleViewMode(),
       },
@@ -95,7 +133,7 @@ export function CommandPalette({
       {
         id: "toggle-audio",
         group: "Surface",
-        label: soundEnabled ? "Mute tactile mechanical clicks" : "Enable tactile mechanical clicks",
+        label: soundEnabled ? "Mute tactile clicks" : "Enable tactile clicks",
         hint: "Audio",
         run: () => onToggleSound(),
       },
@@ -110,7 +148,7 @@ export function CommandPalette({
       {
         id: "open-mansoub",
         group: "External",
-        label: "Open Mansoub DEC-03 simulator",
+        label: "Open Mansoub simulator",
         hint: "External",
         external: true,
         run: () => window.open(PRINCIPAL_PROFILE.mansoubLiveUrl, "_blank", "noopener,noreferrer"),
@@ -126,7 +164,8 @@ export function CommandPalette({
     ],
     [
       onCopyEmail,
-      onJumpInstrument,
+      onJumpSection,
+      onOpenSheet,
       onToggleSound,
       onToggleTheme,
       onToggleViewMode,
@@ -155,13 +194,14 @@ export function CommandPalette({
     const handleGlobalKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
+        e.stopPropagation();
         onClose();
       }
     };
-    window.addEventListener("keydown", handleGlobalKey);
+    window.addEventListener("keydown", handleGlobalKey, true);
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener("keydown", handleGlobalKey);
+      window.removeEventListener("keydown", handleGlobalKey, true);
     };
   }, [open, onClose]);
 
@@ -178,13 +218,14 @@ export function CommandPalette({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Workbench command palette"
-      className="fixed inset-0 z-50 grid place-items-start justify-items-center bg-[rgba(11,12,14,0.68)] px-4 pt-20 backdrop-blur-xs"
+      aria-label="Command palette"
+      data-testid="command-palette"
+      className="fixed inset-0 z-50 grid place-items-start justify-items-center bg-[rgba(10,11,13,0.68)] px-4 pt-20 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-[520px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3 shadow-2xl">
+      <div className="w-full max-w-[520px] rounded-[16px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3 shadow-2xl">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-[var(--border-hairline)] pb-2.5">
           <input
             ref={inputRef}
@@ -197,6 +238,7 @@ export function CommandPalette({
             onKeyDown={(e) => {
               if (e.key === "Escape") {
                 e.preventDefault();
+                e.stopPropagation();
                 onClose();
               } else if (e.key === "ArrowDown") {
                 e.preventDefault();
@@ -209,14 +251,14 @@ export function CommandPalette({
                 execute(filtered[activeIndex]);
               }
             }}
-            placeholder="Jump to instrument, toggle theme, or copy contact..."
+            placeholder="Jump to work, open field notes, or toggle theme..."
             aria-label="Filter command palette actions"
-            className="w-full rounded-[7px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-secondary)]"
+            className="w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-secondary)]"
           />
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[36px] rounded-[7px] border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 font-mono text-xs text-[var(--ink-secondary)]"
+            className="min-h-[36px] rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 font-mono text-xs text-[var(--ink-secondary)]"
           >
             Esc
           </button>
@@ -224,7 +266,7 @@ export function CommandPalette({
 
         <div className="mt-2.5 max-h-[320px] space-y-1 overflow-y-auto" role="listbox">
           {filtered.length === 0 ? (
-            <div className="rounded-[7px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 text-center font-mono text-xs text-[var(--ink-secondary)]">
+            <div className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 text-center font-mono text-xs text-[var(--ink-secondary)]">
               No matching commands for &quot;{query}&quot;.
             </div>
           ) : (
@@ -238,7 +280,7 @@ export function CommandPalette({
                   aria-selected={selected}
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => execute(item)}
-                  className={`grid min-h-[40px] w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[7px] border px-3 py-2 text-left text-xs transition-colors duration-100 ${
+                  className={`grid min-h-[40px] w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[8px] border px-3 py-2 text-left text-xs transition-colors duration-100 ${
                     selected
                       ? "border-[var(--control-active-bg)] bg-[var(--control-active-bg)] text-[var(--control-active-ink)]"
                       : "border-transparent bg-transparent text-[var(--ink-primary)] hover:bg-[var(--bg-well)]"

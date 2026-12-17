@@ -15,6 +15,7 @@ const MIME_TYPES = {
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
   ".webp": "image/webp",
+  ".mp4": "video/mp4",
   ".woff2": "font/woff2",
   ".txt": "text/plain; charset=utf-8",
   ".md": "text/markdown; charset=utf-8",
@@ -60,11 +61,42 @@ function startStaticServer() {
       fullPath = path.join(DIST_DIR, "index.html");
     }
     const ext = path.extname(fullPath).toLowerCase();
-    const headers = {
+    const stat = fs.statSync(fullPath);
+    const baseHeaders = {
       ...(ext === ".html" ? globalHeaders : {}),
       "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
+      "Accept-Ranges": "bytes",
     };
-    res.writeHead(200, headers);
+
+    const range = req.headers.range;
+    if (range && range.startsWith("bytes=")) {
+      const [rawStart = "", rawEnd = ""] = range.replace("bytes=", "").split("-");
+      let start = 0;
+      let end = stat.size - 1;
+      if (!rawStart && rawEnd) {
+        const suffixLen = Number.parseInt(rawEnd, 10);
+        if (Number.isFinite(suffixLen) && suffixLen > 0) {
+          start = Math.max(0, stat.size - suffixLen);
+        }
+      } else {
+        start = rawStart ? Number.parseInt(rawStart, 10) : 0;
+        end = rawEnd ? Math.min(stat.size - 1, Number.parseInt(rawEnd, 10)) : stat.size - 1;
+      }
+      if (Number.isFinite(start) && Number.isFinite(end) && start >= 0 && start <= end && start < stat.size) {
+        res.writeHead(206, {
+          ...baseHeaders,
+          "Content-Range": `bytes ${start}-${end}/${stat.size}`,
+          "Content-Length": String(end - start + 1),
+        });
+        fs.createReadStream(fullPath, { start, end }).pipe(res);
+        return;
+      }
+    }
+
+    res.writeHead(200, {
+      ...baseHeaders,
+      "Content-Length": String(stat.size),
+    });
     fs.createReadStream(fullPath).pipe(res);
   });
 
@@ -206,7 +238,18 @@ async function waitMs(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-const AUDIT_EXPRESSION = `(() => {
+const AUDIT_EXPRESSION = `(async () => {
+  await document.fonts.ready;
+
+  // Poll briefly for video decode readiness
+  const video = document.querySelector("video");
+  if (video) {
+    const deadline = Date.now() + 3000;
+    while (Date.now() < deadline && (video.readyState < 2 || video.videoWidth < 960)) {
+      await new Promise((r) => setTimeout(r, 80));
+    }
+  }
+
   const parseRgb = (str) => {
     const m = str && str.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/);
     if (!m) return null;
@@ -254,7 +297,7 @@ const AUDIT_EXPRESSION = `(() => {
       }
       cur = cur.parentElement;
     }
-    const htmlBg = parseRgb(getComputedStyle(document.documentElement).backgroundColor) || { r: 247, g: 248, b: 249, a: 1 };
+    const htmlBg = parseRgb(getComputedStyle(document.documentElement).backgroundColor) || { r: 246, g: 246, b: 244, a: 1 };
     let acc = { r: htmlBg.r, g: htmlBg.g, b: htmlBg.b, a: 1 };
     for (let i = chain.length - 1; i >= 0; i--) {
       acc = composite(chain[i], acc);
@@ -283,10 +326,10 @@ const AUDIT_EXPRESSION = `(() => {
     return rect.width > 0 && rect.height > 0;
   };
 
-  // 1. Check banned CupelX colors on global chrome (body, header, nav, footer, top-level switches)
+  // 1. Banned CupelX colors on global chrome
   const bannedColors = ["201, 75, 53", "243, 240, 232", "184, 165, 106", "23, 32, 31"];
   const chromeNodes = Array.from(
-    document.querySelectorAll("body, header, header *, nav, nav *, footer, footer *, [role='group'], [role='group'] *"),
+    document.querySelectorAll("body, header, header *, nav, nav *, footer, footer *"),
   );
   const bannedChromeHits = [];
   for (const el of chromeNodes) {
@@ -304,17 +347,9 @@ const AUDIT_EXPRESSION = `(() => {
   // 2. Native range / select ban
   const nativeControls = Array.from(document.querySelectorAll("input[type='range'], select")).filter(isVisible).length;
 
-  // 3. Hero portrait <= 96px and zero orphan canvas below portrait inside hero section
+  // 3. Portrait <= 96px
   const portrait = document.querySelector("img[alt='Mohamed Amir']");
   const portraitRect = portrait ? portrait.getBoundingClientRect() : null;
-  const heroSection = portrait ? portrait.closest("section") : null;
-  const heroCanvases = heroSection
-    ? Array.from(heroSection.querySelectorAll("canvas")).filter((c) => {
-        if (!portraitRect) return false;
-        const r = c.getBoundingClientRect();
-        return r.top >= portraitRect.bottom - 1;
-      })
-    : [];
 
   // 4. Intro copy <= 25 words
   const introViolations = [];
@@ -323,7 +358,48 @@ const AUDIT_EXPRESSION = `(() => {
     if (words > 25) introViolations.push({ words, text: el.textContent });
   }
 
-  // 5. Contrast >= 4.5:1 on visible text-bearing leaf nodes, tabular-nums, and overflow
+  // 5. Homepage Anti-Jargon & Word-Budget Gate (with drawers closed)
+  const visibleText = (document.body.innerText || "").trim();
+  const visibleWordCount = visibleText.split(/\\s+/).filter(Boolean).length;
+  const bannedJargon = [
+    "PROBE 1",
+    "byte:0",
+    "0x01",
+    "<|DSML|>",
+    "<｜DSML｜>",
+    "@ref:",
+    "IsPassword",
+    "DaR95",
+    "bps",
+    "CBM Base",
+    "01 SCOUT",
+    "3-VENDOR CRITIC",
+    "< 1 ms parse",
+    "HTTP 400",
+  ];
+  const jargonHits = bannedJargon.filter((term) => visibleText.includes(term));
+
+  // 6. Self-hosted Fraunces Italic font check (confirm registered & loaded)
+  const frauncesFaceLoaded = Array.from(document.fonts).some(
+    (f) => f.family.replace(/["']/g, "") === "Fraunces" && f.style === "italic" && f.status === "loaded",
+  );
+  const frauncesLoaded = frauncesFaceLoaded && document.fonts.check("italic 600 28px Fraunces");
+
+  // 7. Cinema Video check
+  const videoReady = video
+    ? { readyState: video.readyState, videoWidth: video.videoWidth, videoHeight: video.videoHeight }
+    : null;
+
+  // 8. ZWJ Kashida SVG + Zero Tatweel check
+  const kashidaEl = document.querySelector("[data-testid='kashida-word']");
+  const kashidaText = kashidaEl?.textContent || "";
+  const kashidaOk =
+    Boolean(kashidaEl) &&
+    kashidaText.includes("\\u200D") &&
+    !kashidaText.includes("\\u0640") &&
+    Boolean(kashidaEl.querySelector("svg path"));
+
+  // 9. Contrast >= 4.5:1 & tabular-nums & overflow
   const contrastFailures = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const checkedElements = new Set();
@@ -365,8 +441,12 @@ const AUDIT_EXPRESSION = `(() => {
     bannedChromeHits,
     nativeControls,
     portraitHeight: portraitRect ? Math.round(portraitRect.height) : null,
-    orphanHeroCanvasCount: heroCanvases.length,
     introViolations,
+    visibleWordCount,
+    jargonHits,
+    frauncesLoaded,
+    videoReady,
+    kashidaOk,
     contrastFailures,
     nonTabularReadouts,
     overflowPx,
@@ -414,6 +494,7 @@ async function runAudit() {
 
         const res = await cdp.send("Runtime.evaluate", {
           expression: AUDIT_EXPRESSION,
+          awaitPromise: true,
           returnByValue: true,
         });
         const report = res.result?.value;
@@ -429,11 +510,23 @@ async function runAudit() {
         if (report.portraitHeight === null || report.portraitHeight > 96) {
           failures.push(`portraitHeight=${report.portraitHeight}`);
         }
-        if (report.orphanHeroCanvasCount !== 0) {
-          failures.push(`orphanHeroCanvasCount=${report.orphanHeroCanvasCount}`);
-        }
         if (report.introViolations.length > 0) {
           failures.push(`introViolations=${JSON.stringify(report.introViolations)}`);
+        }
+        if (report.jargonHits.length > 0) {
+          failures.push(`jargonHits=${JSON.stringify(report.jargonHits)}`);
+        }
+        if (report.visibleWordCount > 245) {
+          failures.push(`visibleWordCount=${report.visibleWordCount} (>245)`);
+        }
+        if (!report.frauncesLoaded) {
+          failures.push("frauncesLoaded=false");
+        }
+        if (!report.videoReady || report.videoReady.readyState < 2 || report.videoReady.videoWidth < 960) {
+          failures.push(`videoReady=${JSON.stringify(report.videoReady)}`);
+        }
+        if (!report.kashidaOk) {
+          failures.push("kashidaOk=false");
         }
         if (report.contrastFailures.length > 0) {
           failures.push(`contrastFailures=${JSON.stringify(report.contrastFailures.slice(0, 5))}`);
@@ -446,7 +539,7 @@ async function runAudit() {
         }
 
         console.log(
-          `[AUDIT ${theme.toUpperCase()} ${vp.width}px] portrait=${report.portraitHeight}px overflow=${report.overflowPx}px contrastFails=${report.contrastFailures.length} nativeControls=${report.nativeControls}`,
+          `[AUDIT ${theme.toUpperCase()} ${vp.width}px] words=${report.visibleWordCount} fraunces=${report.frauncesLoaded} video=${report.videoReady?.videoWidth}x${report.videoReady?.videoHeight} kashida=${report.kashidaOk} overflow=${report.overflowPx}px contrastFails=${report.contrastFailures.length}`,
         );
 
         if (failures.length > 0) {
@@ -482,7 +575,7 @@ async function runAudit() {
       }
     }
 
-    // Exercise interactive transitions on 1440px Light
+    // Exercise interactive transitions & overlay stack on 1440px Light
     await cdp.send("Emulation.setDeviceMetricsOverride", {
       width: 1440,
       height: 900,
@@ -492,20 +585,16 @@ async function runAudit() {
     await cdp.send("Page.navigate", { url: `${baseUrl}/?theme=light` });
     await waitMs(450);
 
-    const interactionResult = await cdp.send("Runtime.evaluate", {
+    // 1. Open CupelX Field Notes sheet, screenshot it, then run interaction checks
+    const sheetOpenRes = await cdp.send("Runtime.evaluate", {
       expression: `(async () => {
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-        // 1. Toggle Agent .md and back
-        const mdBtn = Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Agent .md");
-        mdBtn?.click();
-        await wait(80);
-        const mdVisible = (document.body.textContent || "").includes("Edge Markdown Representation");
-        const labBtn = Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Interactive Lab");
-        labBtn?.click();
-        await wait(80);
-
-        // 2. CupelX Pharma CoA track switch (wait for rAF spring odometer to settle)
-        const pharmaBtn = Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.includes("#INV-2604"));
+        const btn = Array.from(document.querySelectorAll("#work-cupelx button")).find((b) => b.textContent?.includes("Field Notes"));
+        btn?.click();
+        await wait(120);
+        const sheet = document.querySelector("[data-testid='engineering-sheet']");
+        const hasSvg = Boolean(sheet?.querySelector("svg[role='img']"));
+        const pharmaBtn = Array.from(sheet?.querySelectorAll("button") || []).find((b) => b.textContent?.includes("#INV-2604"));
         pharmaBtn?.click();
         let cupelxText = "";
         for (let i = 0; i < 30; i++) {
@@ -513,43 +602,111 @@ async function runAudit() {
           cupelxText = document.querySelector("[data-testid='cupelx-net-payable']")?.textContent?.trim() || "";
           if (cupelxText === "$0.00") break;
         }
+        return { sheetMounted: Boolean(sheet), hasSvg, cupelxText };
+      })()`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    const sheetInfo = sheetOpenRes.result?.value;
+    const sheetShot = await cdp.send("Page.captureScreenshot", { format: "png" });
+    fs.writeFileSync(
+      path.join(SCREENSHOT_DIR, "light-1440-sheet.png"),
+      Buffer.from(sheetShot.data, "base64"),
+    );
 
-        // 3. Mansoub vernier keyboard step
+    const interactionResult = await cdp.send("Runtime.evaluate", {
+      expression: `(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+        // 2. Escape closes EngineeringSheet cleanly (unmounts from DOM)
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        await wait(80);
+        const sheetClosed = document.querySelector("[data-testid='engineering-sheet']") === null;
+
+        // 3. Ctrl+K opens CommandPalette, Escape closes cleanly
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
+        await wait(80);
+        const paletteOpened = document.querySelector("[data-testid='command-palette']") !== null;
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        await wait(80);
+        const paletteClosed = document.querySelector("[data-testid='command-palette']") === null;
+
+        // 4. Mansoub horizon glide updates FY30 debt
         const beforeDebt = document.querySelector("[data-testid='mansoub-fy30-debt']")?.textContent?.trim();
-        const fxSlider = document.getElementById("mansoub-fx");
-        fxSlider?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-        await wait(60);
+        const mansoubSlider = document.querySelector("#work-mansoub [role='slider']");
+        mansoubSlider?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+        await wait(80);
         const afterDebt = document.querySelector("[data-testid='mansoub-fy30-debt']")?.textContent?.trim();
 
-        // 4. Forensics switch toggle -> VERIFIED_FRONTIER
-        const ch01 = Array.from(document.querySelectorAll("[role='switch']")).find((b) => b.textContent?.includes("Signature Tamper"));
-        ch01?.click();
+        // 5. Forensics optical prism toggle
+        const prismBtn = document.querySelector("[data-testid='forensics-prism-toggle']");
+        prismBtn?.click();
         await wait(60);
-        const forensicsVerdict = document.querySelector("[data-testid='forensics-verdict']")?.textContent?.trim();
+        const forensicsStatus = document.querySelector("[data-testid='forensics-surface-status']")?.textContent?.trim();
 
-        // 5. AmirFlow Test Shield snap -> pwd_01 refusal
-        const shieldBtn = Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Test Shield");
-        shieldBtn?.click();
+        // 6. AmirFlow script morph
+        const morphBtn = document.querySelector("[data-testid='amirflow-morph-btn']");
+        morphBtn?.click();
         await wait(60);
-        const pwdBlocked = document.body.innerText.includes("REFUSED (21 ms UIA check)");
+        const rawScript = document.querySelector("[data-testid='amirflow-script']")?.textContent?.trim() || "";
+        morphBtn?.click();
+        await wait(60);
+        const bilingualScript = document.querySelector("[data-testid='amirflow-script']")?.textContent?.trim() || "";
 
-        return { mdVisible, cupelxText, beforeDebt, afterDebt, forensicsVerdict, pwdBlocked };
+        // 7. ZWJ Kashida stretch
+        const kashidaSvgBefore = Number(document.querySelector("[data-testid='kashida-word'] svg")?.getAttribute("width") || 0);
+        const scrubber = document.querySelector("[data-testid='kashida-scrubber']");
+        scrubber?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+        await wait(450);
+        const kashidaSvgAfter = Number(document.querySelector("[data-testid='kashida-word'] svg")?.getAttribute("width") || 0);
+
+        // 8. Craft Agent .md toggle and back
+        const openMdBtn = document.querySelector("[data-testid='craft-open-md']");
+        openMdBtn?.click();
+        await wait(80);
+        const mdVisible = (document.body.textContent || "").includes("Edge Markdown Representation");
+        const backBtn = Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Back to Gallery");
+        backBtn?.click();
+        await wait(80);
+
+        return {
+          sheetClosed,
+          paletteOpened,
+          paletteClosed,
+          beforeDebt,
+          afterDebt,
+          forensicsStatus,
+          rawHasArabic: rawScript.includes("ويسبر فلو"),
+          bilingualHasLatin: bilingualScript.includes("Wispr Flow"),
+          kashidaStretched: kashidaSvgAfter > kashidaSvgBefore,
+          mdVisible,
+        };
       })()`,
       awaitPromise: true,
       returnByValue: true,
     });
 
     const ix = interactionResult.result?.value;
+    console.log("[SHEET]", JSON.stringify(sheetInfo));
     console.log("[INTERACTIONS]", JSON.stringify(ix));
     if (
-      !ix?.mdVisible ||
-      ix?.cupelxText !== "$0.00" ||
+      !sheetInfo?.sheetMounted ||
+      !sheetInfo?.hasSvg ||
+      sheetInfo?.cupelxText !== "$0.00" ||
+      !ix?.sheetClosed ||
+      !ix?.paletteOpened ||
+      !ix?.paletteClosed ||
       !ix?.beforeDebt ||
       ix.beforeDebt === ix.afterDebt ||
-      ix?.forensicsVerdict !== "VERIFIED_FRONTIER" ||
-      !ix?.pwdBlocked
+      ix?.forensicsStatus !== "Tamper Blocked" ||
+      !ix?.rawHasArabic ||
+      !ix?.bilingualHasLatin ||
+      !ix?.kashidaStretched ||
+      !ix?.mdVisible
     ) {
-      throw new Error(`Interactive state verification failed: ${JSON.stringify(ix)}`);
+      throw new Error(
+        `Interactive verification failed: sheet=${JSON.stringify(sheetInfo)} ix=${JSON.stringify(ix)}`,
+      );
     }
 
     if (runtimeErrors.length > 0) {

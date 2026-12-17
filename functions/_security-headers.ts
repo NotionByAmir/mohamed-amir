@@ -8,7 +8,7 @@ export const HTML_SECURITY_HEADERS: Record<string, string> = {
   "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
   "Cross-Origin-Opener-Policy": "same-origin",
   "Content-Security-Policy":
-    `default-src 'self'; script-src 'self' ${INLINE_SCRIPT_HASHES}; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`.replace(
+    `default-src 'self'; script-src 'self' ${INLINE_SCRIPT_HASHES}; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`.replace(
       /\s+/g,
       " ",
     ),

@@ -13,24 +13,31 @@ interface FloatingDockProps {
   theme: "light" | "dark";
   viewMode: "human" | "markdown";
   soundEnabled: boolean;
-  activeInstrument: string;
+  activeSection: string;
   onToggleTheme: () => void;
   onToggleViewMode: () => void;
   onToggleSound: () => void;
   onOpenPalette: () => void;
-  onJumpInstrument: (id: string) => void;
+  onJumpSection: (id: string) => void;
 }
+
+const JUMP_ITEMS: readonly [string, string, string][] = [
+  ["01", "work-cupelx", "Jump to CupelX"],
+  ["02", "work-mansoub", "Jump to Mansoub"],
+  ["03", "work-forensics", "Jump to API-Forensics"],
+  ["04", "work-amirflow", "Jump to AmirFlow"],
+];
 
 export function FloatingDock({
   theme,
   viewMode,
   soundEnabled,
-  activeInstrument,
+  activeSection,
   onToggleTheme,
   onToggleViewMode,
   onToggleSound,
   onOpenPalette,
-  onJumpInstrument,
+  onJumpSection,
 }: FloatingDockProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
@@ -44,20 +51,14 @@ export function FloatingDock({
 
   return (
     <nav
-      aria-label="Workbench quick dock"
+      aria-label="Gallery quick dock"
       onMouseLeave={() => setHoveredIdx(null)}
       className="fixed bottom-3 left-1/2 z-40 max-w-[calc(100vw-16px)] -translate-x-1/2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 p-1.5 shadow-lg backdrop-blur-md"
     >
       <div className="flex items-center gap-1 sm:gap-1.5">
-        {/* Instrument Quick-Jump 01..04 */}
         <div className="flex items-center gap-1">
-          {[
-            ["01", "instrument-01"],
-            ["02", "instrument-02"],
-            ["03", "instrument-03"],
-            ["04", "instrument-04"],
-          ].map(([num, target], idx) => {
-            const isActive = viewMode === "human" && activeInstrument === target;
+          {JUMP_ITEMS.map(([num, target, label], idx) => {
+            const isActive = viewMode === "human" && activeSection === target;
             return (
               <button
                 key={num}
@@ -66,14 +67,14 @@ export function FloatingDock({
                 style={{ transform: scaleForIdx(idx) }}
                 onClick={() => {
                   playMechanicalTick("click", soundEnabled);
-                  onJumpInstrument(target ?? "instrument-01");
+                  onJumpSection(target);
                 }}
                 className={`inline-flex h-[36px] w-[32px] items-center justify-center rounded-full border font-mono text-[11px] font-semibold transition-all duration-200 ease-[var(--spring-ease)] sm:h-[38px] sm:w-[38px] sm:text-xs ${
                   isActive
                     ? "border-[var(--control-active-bg)] bg-[var(--control-active-bg)] text-[var(--control-active-ink)]"
                     : "border-transparent bg-[var(--bg-well)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
                 }`}
-                aria-label={`Jump to instrument ${num}`}
+                aria-label={label}
               >
                 {num}
               </button>
@@ -83,7 +84,6 @@ export function FloatingDock({
 
         <span aria-hidden="true" className="mx-0.5 h-5 w-[1px] bg-[var(--border-hairline)]" />
 
-        {/* Utility Controls */}
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -110,8 +110,8 @@ export function FloatingDock({
               playMechanicalTick("snap", soundEnabled);
               onToggleViewMode();
             }}
-            aria-label={viewMode === "markdown" ? "Switch to Interactive Lab" : "Switch to Agent .md"}
-            title={viewMode === "markdown" ? "Interactive Lab" : "Agent .md"}
+            aria-label={viewMode === "markdown" ? "Switch to Gallery view" : "Switch to Agent .md"}
+            title={viewMode === "markdown" ? "Gallery" : "Agent .md"}
             className={`inline-flex h-[36px] w-[32px] items-center justify-center rounded-full border transition-all duration-200 ease-[var(--spring-ease)] sm:h-[38px] sm:w-[38px] ${
               viewMode === "markdown"
                 ? "border-[var(--control-active-bg)] bg-[var(--control-active-bg)] text-[var(--control-active-ink)]"
@@ -143,7 +143,7 @@ export function FloatingDock({
             onMouseEnter={() => setHoveredIdx(7)}
             style={{ transform: scaleForIdx(7) }}
             onClick={() => onToggleSound()}
-            aria-label={soundEnabled ? "Mute tactile clicks" : "Enable tactile clicks"}
+            aria-label={soundEnabled ? "Mute sound effects" : "Enable sound effects"}
             title={soundEnabled ? "Sound on" : "Sound off"}
             className={`inline-flex h-[36px] w-[32px] items-center justify-center rounded-full border transition-all duration-200 ease-[var(--spring-ease)] sm:h-[38px] sm:w-[38px] ${
               soundEnabled

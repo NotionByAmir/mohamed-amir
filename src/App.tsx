@@ -1,26 +1,27 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CommandPalette } from "./components/CommandPalette";
-import { DitherHeroCanvas } from "./components/DitherHeroCanvas";
+import { CraftExplorations } from "./components/CraftExplorations";
+import { EngineeringSheet, type SheetProjectId } from "./components/EngineeringSheet";
 import { FloatingDock } from "./components/FloatingDock";
 import {
   IconArrowUpRight,
   IconCodeFile,
+  IconCommand,
   IconCopy,
   IconMoon,
   IconSun,
+  IconVolumeOff,
+  IconVolumeOn,
   PersonalCoordinateMark,
 } from "./components/Icons";
 import { InstrumentAmirFlow } from "./components/InstrumentAmirFlow";
 import { InstrumentCupelX } from "./components/InstrumentCupelX";
 import { InstrumentForensics } from "./components/InstrumentForensics";
 import { InstrumentMansoub } from "./components/InstrumentMansoub";
-import { SpringSegmentedControl } from "./components/SpringSegmentedControl";
 import { playMechanicalTick } from "./lib/audioFoley";
 import { estimateMarkdownTokens, renderPortfolioMarkdown } from "./lib/markdownMirrors";
-import { CONDUCTOR_PIPELINE, PRINCIPAL_PROFILE, SITE_URL } from "./lib/siteConfig";
+import { PRINCIPAL_PROFILE, SITE_URL } from "./lib/siteConfig";
 import { registerPortfolioWebMcpTools } from "./lib/webmcp";
-
-declare const __BUILD_COMMIT__: string;
 
 function resolveInitialTheme(): "light" | "dark" {
   if (typeof window === "undefined") return "light";
@@ -35,29 +36,14 @@ function resolveInitialTheme(): "light" | "dark" {
   return "light";
 }
 
-function formatCairoClock(): string {
-  try {
-    return new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Africa/Cairo",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false,
-    }).format(new Date());
-  } catch {
-    return "12:00:00";
-  }
-}
-
 export function App() {
   const [theme, setTheme] = useState<"light" | "dark">(resolveInitialTheme);
   const [viewMode, setViewMode] = useState<"human" | "markdown">("human");
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [activeSheet, setActiveSheet] = useState<SheetProjectId | null>(null);
   const [copiedNotice, setCopiedNotice] = useState("");
-  const [activePipelineStep, setActivePipelineStep] = useState<string | null>(null);
-  const [activeInstrument, setActiveInstrument] = useState("instrument-01");
-  const [cairoTime, setCairoTime] = useState<string>(() => formatCairoClock());
+  const [activeSection, setActiveSection] = useState("work-cupelx");
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -73,15 +59,8 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setCairoTime(formatCairoClock());
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
     if (viewMode !== "human" || typeof IntersectionObserver === "undefined") return;
-    const ids = ["instrument-01", "instrument-02", "instrument-03", "instrument-04"];
+    const ids = ["work-cupelx", "work-mansoub", "work-forensics", "work-amirflow"];
     const elements = ids
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => el !== null);
@@ -91,11 +70,11 @@ export function App() {
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
-            setActiveInstrument(entry.target.id);
+            setActiveSection(entry.target.id);
           }
         }
       },
-      { rootMargin: "-35% 0px -45% 0px", threshold: 0.05 },
+      { rootMargin: "-30% 0px -45% 0px", threshold: 0.05 },
     );
 
     for (const el of elements) observer.observe(el);
@@ -121,6 +100,7 @@ export function App() {
   }, []);
 
   const handleToggleViewMode = useCallback(() => {
+    setActiveSheet(null);
     setViewMode((prev) => (prev === "human" ? "markdown" : "human"));
   }, []);
 
@@ -147,9 +127,10 @@ export function App() {
     }
   }, []);
 
-  const handleJumpInstrument = useCallback(
+  const handleJumpSection = useCallback(
     (id: string) => {
-      setActiveInstrument(id);
+      setActiveSection(id);
+      setActiveSheet(null);
       if (viewMode === "markdown") {
         setViewMode("human");
         window.setTimeout(() => {
@@ -162,162 +143,111 @@ export function App() {
     [viewMode],
   );
 
-  const commitStamp = typeof __BUILD_COMMIT__ !== "undefined" ? __BUILD_COMMIT__ : "main";
-  const activeStageObj = CONDUCTOR_PIPELINE.find((s) => s.step === activePipelineStep);
-
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
-      {/* Continuous 1px Swiss Blueprint Spine */}
-      <div className="mx-auto min-h-screen max-w-[920px] border-x border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-        {/* Slim Telemetry Header */}
-        <header className="spine-crosshair border-b border-[var(--border-hairline)] px-4 py-2.5 sm:px-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <PersonalCoordinateMark />
-              <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-[11px] text-[var(--ink-secondary)]">
-                <span data-numeric-readout="true" className="tabular-nums text-[var(--ink-primary)]">
-                  Cairo · EET {cairoTime}
-                </span>
-                <span aria-hidden="true" className="text-[var(--border-strong)]">
-                  /
-                </span>
-                <span data-numeric-readout="true" className="tabular-nums">
-                  {commitStamp}
-                </span>
-                <span aria-hidden="true" className="hidden text-[var(--border-strong)] sm:inline">
-                  /
-                </span>
-                <span data-numeric-readout="true" className="hidden tabular-nums sm:inline">
-                  0.2 ms solve
-                </span>
-              </div>
-            </div>
+      <div className="mx-auto max-w-[1040px] px-4 sm:px-8">
+        {/* Quiet Minimal Top Bar */}
+        <header className="flex items-center justify-between gap-4 pt-4 pb-2">
+          <div className="flex items-center gap-3">
+            <PersonalCoordinateMark />
+            <span className="font-mono text-xs text-[var(--ink-secondary)]">Cairo</span>
+          </div>
 
-            <div className="flex items-center gap-2">
-              <SpringSegmentedControl
-                size="sm"
-                ariaLabel="Page representation switch"
-                value={viewMode}
-                options={[
-                  { value: "human", label: "Interactive Lab" },
-                  { value: "markdown", label: "Agent .md" },
-                ]}
-                onChange={(next) => {
-                  playMechanicalTick(next === "markdown" ? "snap" : "click", soundEnabled);
-                  setViewMode(next);
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  playMechanicalTick("click", soundEnabled);
-                  handleToggleTheme();
-                }}
-                aria-label={theme === "dark" ? "Switch to Light mode" : "Switch to Dark mode"}
-                title={theme === "dark" ? "Light mode" : "Dark mode"}
-                className="spring-btn inline-flex h-[38px] w-[38px] items-center justify-center rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
-              >
-                {theme === "dark" ? (
-                  <IconSun className="h-4 w-4" />
-                ) : (
-                  <IconMoon className="h-4 w-4" />
-                )}
-              </button>
-            </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleToggleSound}
+              aria-pressed={soundEnabled}
+              aria-label={soundEnabled ? "Mute tactile clicks" : "Enable tactile clicks"}
+              title={soundEnabled ? "Sound on" : "Sound off"}
+              className="spring-btn inline-flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+            >
+              {soundEnabled ? (
+                <IconVolumeOn className="h-4 w-4" />
+              ) : (
+                <IconVolumeOff className="h-4 w-4" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                playMechanicalTick("click", soundEnabled);
+                handleToggleTheme();
+              }}
+              aria-label={theme === "dark" ? "Switch to Light mode" : "Switch to Dark mode"}
+              title={theme === "dark" ? "Light mode" : "Dark mode"}
+              className="spring-btn inline-flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+            >
+              {theme === "dark" ? (
+                <IconSun className="h-4 w-4" />
+              ) : (
+                <IconMoon className="h-4 w-4" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                playMechanicalTick("click", soundEnabled);
+                setPaletteOpen(true);
+              }}
+              aria-label="Open command palette (Ctrl+K)"
+              className="spring-btn inline-flex h-[38px] items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 font-mono text-xs text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+            >
+              <IconCommand className="h-3.5 w-3.5" />
+              <span>K</span>
+            </button>
           </div>
         </header>
 
-        {/* Compact Intimate Hero Masthead */}
-        <section
-          aria-labelledby="hero-title"
-          className="spine-crosshair relative overflow-hidden border-b border-[var(--border-hairline)] px-4 py-6 sm:px-8 sm:py-7"
-        >
-          <DitherHeroCanvas theme={theme} />
-
-          <div className="relative z-10">
-            <div className="flex items-center gap-4">
-              <div className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-[14px] border border-[var(--border-strong)] bg-[var(--bg-well)] p-[2px]">
-                <img
-                  src="/images/founder-portrait.webp"
-                  alt="Mohamed Amir"
-                  width={68}
-                  height={68}
-                  className="h-full w-full rounded-[11px] object-cover object-[50%_20%]"
-                />
-              </div>
-
-              <div className="min-w-0">
-                <h1
-                  id="hero-title"
-                  className="m-0 text-2xl font-semibold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-[30px] sm:leading-tight"
-                >
-                  {PRINCIPAL_PROFILE.name}
-                </h1>
-                <div className="mt-1 font-mono text-xs text-[var(--ink-secondary)]">
-                  {PRINCIPAL_PROFILE.role} · {PRINCIPAL_PROFILE.location}
-                </div>
-              </div>
+        {/* Human Sculptural Masthead & Now Pulse */}
+        <section aria-labelledby="hero-title" className="pt-4 pb-6 sm:pt-5 sm:pb-7">
+          <div className="flex items-center gap-3.5">
+            <div className="h-[60px] w-[60px] shrink-0 overflow-hidden rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] p-[2px] shadow-xs">
+              <img
+                src="/images/founder-portrait.webp"
+                alt="Mohamed Amir"
+                width={60}
+                height={60}
+                className="h-full w-full rounded-full object-cover object-[50%_20%]"
+              />
             </div>
 
-            <p className="mt-4 mb-0 max-w-[64ch] text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-[15px]">
-              Pairing language and vision models with deterministic solvers, cryptographic
-              verifiers, and native desktop engines.
-            </p>
-
-            {/* Single-Line Verification Trace Bar */}
-            <div className="mt-4">
-              <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/90 p-1">
-                {CONDUCTOR_PIPELINE.map((stage, idx) => {
-                  const selected = activePipelineStep === stage.step;
-                  return (
-                    <div key={stage.step} className="inline-flex items-center">
-                      <button
-                        type="button"
-                        aria-expanded={selected}
-                        onClick={() => {
-                          playMechanicalTick("click", soundEnabled);
-                          setActivePipelineStep((cur) => (cur === stage.step ? null : stage.step));
-                        }}
-                        className={`inline-flex min-h-[30px] items-center gap-1.5 rounded-[6px] px-2 py-1 font-mono text-[11px] transition-colors duration-150 ${
-                          selected
-                            ? "bg-[var(--control-active-bg)] font-semibold text-[var(--control-active-ink)]"
-                            : "text-[var(--ink-secondary)] hover:bg-[var(--bg-well)] hover:text-[var(--ink-primary)]"
-                        }`}
-                      >
-                        <span className="opacity-65">{stage.step}</span>
-                        <span>{stage.label}</span>
-                      </button>
-                      {idx < CONDUCTOR_PIPELINE.length - 1 ? (
-                        <span
-                          aria-hidden="true"
-                          className="px-0.5 font-mono text-[10px] text-[var(--border-strong)]"
-                        >
-                          -&gt;
-                        </span>
-                      ) : null}
-                    </div>
-                  );
-                })}
+            <div>
+              <h1
+                id="hero-title"
+                className="m-0 text-xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[22px]"
+              >
+                {PRINCIPAL_PROFILE.name}
+              </h1>
+              <div className="mt-0.5 text-sm text-[var(--ink-secondary)]">
+                {PRINCIPAL_PROFILE.role} · Cairo
               </div>
-
-              {activeStageObj ? (
-                <div className="mt-2 rounded-[7px] border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 py-2 font-mono text-[11px] text-[var(--ink-secondary)]">
-                  <span className="font-semibold text-[var(--ink-primary)]">
-                    {activeStageObj.step} {activeStageObj.label}:
-                  </span>{" "}
-                  {activeStageObj.detail}
-                </div>
-              ) : null}
             </div>
           </div>
+
+          <p className="mt-4 mb-0 max-w-[24ch] text-[26px] font-semibold leading-[1.14] tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[36px]">
+            Software shaped with{" "}
+            <span className="font-display italic font-semibold">editorial clarity</span> and
+            calm mechanics.
+          </p>
+
+          <p
+            data-intro-copy="true"
+            className="mt-2.5 mb-0 max-w-[54ch] text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-[15px]"
+          >
+            Now in Cairo: building trade audit tools at CupelX, sovereign fiscal models, and
+            quiet native voice tools.
+          </p>
         </section>
 
-        {/* Main Spine Viewport: Either Agent Markdown View or 4 Direct-Manipulation Stages */}
+        {/* Main Gallery Canvas or Edge Markdown View */}
         <main>
           {viewMode === "markdown" ? (
             <section
               aria-label="Agent Markdown representation"
-              className="spine-crosshair border-b border-[var(--border-hairline)] px-4 py-6 sm:px-8 sm:py-8"
+              className="gallery-card rounded-[22px] p-5 sm:p-7"
             >
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
                 <div>
@@ -338,7 +268,7 @@ export function App() {
                       playMechanicalTick("snap", soundEnabled);
                       void handleCopyText(markdownContent, "Markdown dossier");
                     }}
-                    className="spring-btn inline-flex min-h-[36px] items-center gap-2 rounded-[8px] bg-[var(--control-active-bg)] px-3.5 py-1.5 font-mono text-xs font-medium text-[var(--control-active-ink)]"
+                    className="spring-btn inline-flex min-h-[38px] items-center gap-2 rounded-full bg-[var(--control-active-bg)] px-4 font-mono text-xs font-medium text-[var(--control-active-ink)]"
                   >
                     <IconCopy className="h-3.5 w-3.5" />
                     <span>Copy Markdown</span>
@@ -349,103 +279,148 @@ export function App() {
                       playMechanicalTick("click", soundEnabled);
                       setViewMode("human");
                     }}
-                    className="spring-btn inline-flex min-h-[36px] items-center gap-2 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3.5 py-1.5 font-mono text-xs font-medium text-[var(--ink-primary)]"
+                    className="spring-btn inline-flex min-h-[38px] items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-well)] px-4 font-mono text-xs font-medium text-[var(--ink-primary)]"
                   >
                     <IconCodeFile className="h-3.5 w-3.5" />
-                    <span>Interactive Lab</span>
+                    <span>Back to Gallery</span>
                   </button>
                 </div>
               </div>
-              <pre className="mt-4 overflow-x-auto whitespace-pre-wrap rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 font-mono text-xs leading-relaxed text-[var(--ink-primary)]">
+              <pre className="mt-4 overflow-x-auto whitespace-pre-wrap rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 font-mono text-xs leading-relaxed text-[var(--ink-primary)]">
                 {markdownContent}
               </pre>
             </section>
           ) : (
-            <div>
-              <InstrumentCupelX soundEnabled={soundEnabled} />
-              <InstrumentMansoub soundEnabled={soundEnabled} theme={theme} />
-              <InstrumentForensics soundEnabled={soundEnabled} />
-              <InstrumentAmirFlow soundEnabled={soundEnabled} />
-            </div>
+            <>
+              <section aria-labelledby="work-heading">
+                <div className="mb-4 flex items-baseline justify-between gap-4">
+                  <h2
+                    id="work-heading"
+                    className="m-0 text-xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)]"
+                  >
+                    Selected{" "}
+                    <span className="font-display italic font-semibold">Work</span>
+                  </h2>
+                  <span className="font-mono text-xs text-[var(--ink-secondary)]">
+                    Four interactive pieces
+                  </span>
+                </div>
+
+                {/* Asymmetric Checkerboard Bento (7/5 then 5/7) */}
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
+                  <div className="md:col-span-7 flex">
+                    <div className="w-full flex [&>article]:w-full">
+                      <InstrumentCupelX
+                        soundEnabled={soundEnabled}
+                        onOpenNotes={() => setActiveSheet("cupelx")}
+                      />
+                    </div>
+                  </div>
+                  <div className="md:col-span-5 flex">
+                    <div className="w-full flex [&>article]:w-full">
+                      <InstrumentMansoub
+                        soundEnabled={soundEnabled}
+                        theme={theme}
+                        onOpenNotes={() => setActiveSheet("mansoub")}
+                      />
+                    </div>
+                  </div>
+                  <div className="md:col-span-5 flex">
+                    <div className="w-full flex [&>article]:w-full">
+                      <InstrumentForensics
+                        soundEnabled={soundEnabled}
+                        onOpenNotes={() => setActiveSheet("forensics")}
+                      />
+                    </div>
+                  </div>
+                  <div className="md:col-span-7 flex">
+                    <div className="w-full flex [&>article]:w-full">
+                      <InstrumentAmirFlow
+                        soundEnabled={soundEnabled}
+                        onOpenNotes={() => setActiveSheet("amirflow")}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <CraftExplorations
+                onOpenMarkdown={() => {
+                  playMechanicalTick("snap", soundEnabled);
+                  setViewMode("markdown");
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                onCopyCurl={() => {
+                  playMechanicalTick("click", soundEnabled);
+                  void handleCopyText(
+                    `curl -H "Accept: text/markdown" ${SITE_URL}/`,
+                    "curl command",
+                  );
+                }}
+              />
+            </>
           )}
         </main>
 
-        {/* Quiet Single-Line Personal Colophon */}
-        <footer className="px-4 pt-6 pb-24 sm:px-8">
+        {/* Quiet Single-Line Personal Footer */}
+        <footer className="mt-14 border-t border-[var(--border-hairline)] pt-6 pb-24">
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--ink-secondary)]">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <span className="font-semibold text-[var(--ink-primary)]">
-                {PRINCIPAL_PROFILE.name}
-              </span>
-              <a
-                href={PRINCIPAL_PROFILE.cupelxUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ink-secondary)] no-underline hover:text-[var(--ink-primary)]"
-              >
-                <span>CupelX</span>
-                <IconArrowUpRight className="h-3 w-3" />
-              </a>
-              <a
-                href={PRINCIPAL_PROFILE.mansoubLiveUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ink-secondary)] no-underline hover:text-[var(--ink-primary)]"
-              >
-                <span>Mansoub</span>
-                <IconArrowUpRight className="h-3 w-3" />
-              </a>
-              <a
-                href={PRINCIPAL_PROFILE.github}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ink-secondary)] no-underline hover:text-[var(--ink-primary)]"
-              >
-                <span>GitHub</span>
-                <IconArrowUpRight className="h-3 w-3" />
-              </a>
-              <a
-                href={PRINCIPAL_PROFILE.linkedin}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ink-secondary)] no-underline hover:text-[var(--ink-primary)]"
-              >
-                <span>LinkedIn</span>
-                <IconArrowUpRight className="h-3 w-3" />
-              </a>
-              <button
-                type="button"
-                onClick={() => {
-                  playMechanicalTick("snap", soundEnabled);
-                  void handleCopyText(PRINCIPAL_PROFILE.email, "email");
-                }}
-                className="inline-flex items-center gap-1 rounded-[5px] font-mono text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-              >
-                <span>{PRINCIPAL_PROFILE.email}</span>
-                <IconCopy className="h-3 w-3" />
-              </button>
-            </div>
+            <span className="font-medium text-[var(--ink-primary)]">
+              {PRINCIPAL_PROFILE.name} · Cairo
+            </span>
 
-            <div className="flex items-center gap-3 font-mono text-[11px]">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px]">
               {copiedNotice ? (
                 <span className="text-[var(--ink-primary)]">{copiedNotice}</span>
               ) : (
                 <>
                   <a
-                    href="/llms.txt"
-                    className="text-[var(--ink-secondary)] no-underline hover:text-[var(--ink-primary)]"
+                    href={PRINCIPAL_PROFILE.cupelxUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[var(--ink-secondary)] no-underline hover:text-[var(--ink-primary)]"
                   >
-                    /llms.txt
+                    <span>CupelX</span>
+                    <IconArrowUpRight className="h-3 w-3" />
                   </a>
                   <a
-                    href="/agents.json"
-                    className="text-[var(--ink-secondary)] no-underline hover:text-[var(--ink-primary)]"
+                    href={PRINCIPAL_PROFILE.mansoubLiveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[var(--ink-secondary)] no-underline hover:text-[var(--ink-primary)]"
                   >
-                    /agents.json
+                    <span>Mansoub</span>
+                    <IconArrowUpRight className="h-3 w-3" />
                   </a>
-                  <span data-numeric-readout="true" className="tabular-nums text-[var(--ink-tertiary)]">
-                    {commitStamp}
-                  </span>
+                  <a
+                    href={PRINCIPAL_PROFILE.github}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[var(--ink-secondary)] no-underline hover:text-[var(--ink-primary)]"
+                  >
+                    <span>GitHub</span>
+                    <IconArrowUpRight className="h-3 w-3" />
+                  </a>
+                  <a
+                    href={PRINCIPAL_PROFILE.linkedin}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[var(--ink-secondary)] no-underline hover:text-[var(--ink-primary)]"
+                  >
+                    <span>LinkedIn</span>
+                    <IconArrowUpRight className="h-3 w-3" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playMechanicalTick("snap", soundEnabled);
+                      void handleCopyText(PRINCIPAL_PROFILE.email, "email");
+                    }}
+                    className="inline-flex items-center gap-1 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                  >
+                    <span>{PRINCIPAL_PROFILE.email}</span>
+                    <IconCopy className="h-3 w-3" />
+                  </button>
                 </>
               )}
             </div>
@@ -457,12 +432,19 @@ export function App() {
         theme={theme}
         viewMode={viewMode}
         soundEnabled={soundEnabled}
-        activeInstrument={activeInstrument}
+        activeSection={activeSection}
         onToggleTheme={handleToggleTheme}
         onToggleViewMode={handleToggleViewMode}
         onToggleSound={handleToggleSound}
         onOpenPalette={() => setPaletteOpen(true)}
-        onJumpInstrument={handleJumpInstrument}
+        onJumpSection={handleJumpSection}
+      />
+
+      <EngineeringSheet
+        project={activeSheet}
+        paletteOpen={paletteOpen}
+        soundEnabled={soundEnabled}
+        onClose={() => setActiveSheet(null)}
       />
 
       <CommandPalette
@@ -471,7 +453,8 @@ export function App() {
         viewMode={viewMode}
         soundEnabled={soundEnabled}
         onClose={() => setPaletteOpen(false)}
-        onJumpInstrument={handleJumpInstrument}
+        onJumpSection={handleJumpSection}
+        onOpenSheet={(p) => setActiveSheet(p)}
         onToggleTheme={handleToggleTheme}
         onToggleViewMode={handleToggleViewMode}
         onToggleSound={handleToggleSound}

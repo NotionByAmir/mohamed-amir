@@ -1,4 +1,11 @@
-export type FoleyKind = "click" | "snap" | "veto";
+export type FoleyKind =
+  | "click"
+  | "snap"
+  | "veto"
+  | "switch"
+  | "detent"
+  | "harmonic"
+  | "seal";
 
 let sharedAudioCtx: AudioContext | null = null;
 
@@ -18,8 +25,8 @@ function ensureContextFromGesture(): AudioContext | null {
 }
 
 /**
- * Gesture-safe Web Audio micro-foley (< 15ms mechanical click).
- * Must ONLY be called inside explicit pointer/keyboard user event handlers when enabled === true.
+ * Gesture-safe Web Audio watchmaker micro-foley (< 20ms transient).
+ * Must ONLY be invoked inside explicit pointer/keyboard user event handlers when enabled === true.
  */
 export function playMechanicalTick(kind: FoleyKind, enabled: boolean): void {
   if (!enabled) return;
@@ -33,7 +40,7 @@ export function playMechanicalTick(kind: FoleyKind, enabled: boolean): void {
     const filter = ctx.createBiquadFilter();
 
     filter.type = "bandpass";
-    filter.Q.setValueAtTime(3.2, now);
+    filter.Q.setValueAtTime(3.6, now);
 
     if (kind === "veto") {
       osc.type = "triangle";
@@ -41,14 +48,43 @@ export function playMechanicalTick(kind: FoleyKind, enabled: boolean): void {
       osc.frequency.exponentialRampToValueAtTime(160, now + 0.014);
       filter.frequency.setValueAtTime(620, now);
       gain.gain.setValueAtTime(0.055, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.014);
-    } else if (kind === "snap") {
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.015);
+    } else if (kind === "snap" || kind === "switch") {
       osc.type = "sine";
-      osc.frequency.setValueAtTime(1480, now);
-      osc.frequency.exponentialRampToValueAtTime(520, now + 0.011);
-      filter.frequency.setValueAtTime(1600, now);
+      osc.frequency.setValueAtTime(1520, now);
+      osc.frequency.exponentialRampToValueAtTime(540, now + 0.011);
+      filter.frequency.setValueAtTime(1680, now);
       gain.gain.setValueAtTime(0.045, now);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.012);
+    } else if (kind === "detent") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(1180, now);
+      osc.frequency.exponentialRampToValueAtTime(640, now + 0.009);
+      filter.frequency.setValueAtTime(1400, now);
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.011);
+    } else if (kind === "harmonic") {
+      const overtone = ctx.createOscillator();
+      overtone.type = "sine";
+      overtone.frequency.setValueAtTime(1960, now);
+      overtone.frequency.exponentialRampToValueAtTime(1760, now + 0.018);
+      overtone.connect(filter);
+      overtone.start(now);
+      overtone.stop(now + 0.019);
+
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(980, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.018);
+      filter.frequency.setValueAtTime(1450, now);
+      gain.gain.setValueAtTime(0.036, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.019);
+    } else if (kind === "seal") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.exponentialRampToValueAtTime(145, now + 0.016);
+      filter.frequency.setValueAtTime(500, now);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.017);
     } else {
       osc.type = "sine";
       osc.frequency.setValueAtTime(980, now);
@@ -63,7 +99,7 @@ export function playMechanicalTick(kind: FoleyKind, enabled: boolean): void {
     gain.connect(ctx.destination);
 
     osc.start(now);
-    osc.stop(now + 0.015);
+    osc.stop(now + 0.019);
   } catch {
     // Never block interaction if audio context is unavailable.
   }

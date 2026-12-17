@@ -15,7 +15,7 @@ export const SUPPORTED_ERPS = [
 
 export const PRINCIPAL_PROFILE = {
   name: "Mohamed Amir",
-  role: "Applied AI & Systems Architect",
+  role: "Design Engineer & Applied AI",
   location: "Cairo, Egypt",
   email: "Amir@cupelx.com",
   linkedin: "https://www.linkedin.com/in/itsmohamedamir",

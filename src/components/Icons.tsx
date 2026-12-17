@@ -199,3 +199,29 @@ export function IconCopy(props: IconProps) {
     </BaseIcon>
   );
 }
+
+export function IconClose(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </BaseIcon>
+  );
+}
+
+export function IconPlay(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <polygon points="7 4 20 12 7 20 7 4" />
+    </BaseIcon>
+  );
+}
+
+export function IconPause(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <rect x="6" y="4" width="4" height="16" rx="1" />
+      <rect x="14" y="4" width="4" height="16" rx="1" />
+    </BaseIcon>
+  );
+}
