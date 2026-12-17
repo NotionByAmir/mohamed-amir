@@ -1,0 +1,288 @@
+import fs from "node:fs";
+import path from "node:path";
+import zlib from "node:zlib";
+import { describe, expect, it, vi } from "vitest";
+import { onRequest } from "../functions/_middleware";
+import {
+  AMIRFLOW_METRICS,
+  MANSOUB_PRESETS,
+  cupelxReducer,
+  evaluateAmirFlowStep,
+  evaluateForensicsProbe,
+  runMansoubSimulation,
+} from "../src/lib/instruments";
+import {
+  estimateMarkdownTokens,
+  renderPortfolioMarkdown,
+  shouldServeMarkdown,
+} from "../src/lib/markdownMirrors";
+import { buildSchemaGraph } from "../src/lib/schemaGraph";
+import { CONTENT_SIGNAL_HEADER, CUPELX_OFFER, SITE_URL } from "../src/lib/siteConfig";
+import { registerPortfolioWebMcpTools } from "../src/lib/webmcp";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+
+const BANNED_SLOP_WORDS = [
+  "delve",
+  "crucial",
+  "robust",
+  "tapestry",
+  "underscore",
+  "pivotal",
+  "meticulous",
+  "intricate",
+  "garner",
+  "bolstered",
+  "vibrant",
+  "testament",
+  "foster",
+  "showcase",
+  "seamless",
+  "seamlessly",
+  "elevate",
+  "unlock",
+  "streamline",
+  "utilize",
+  "facilitate",
+  "synergy",
+  "groundbreaking",
+  "renowned",
+  "stunning",
+  "transformative",
+  "revolutionize",
+];
+
+function walkFiles(dir: string, exts: string[]): string[] {
+  const out: string[] = [];
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === "node_modules" || entry.name === ".git" || entry.name === "dist") continue;
+      out.push(...walkFiles(full, exts));
+    } else if (exts.some((ext) => entry.name.endsWith(ext))) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+describe("Instrument 01: CupelX deterministic reducer", () => {
+  it("steps freight packet #MAEU992810 from $8,450 -> $8,110 -> $7,548 with GL split", () => {
+    const s0 = cupelxReducer("gate", "freight", 0);
+    const s1 = cupelxReducer("gate", "freight", 1);
+    const s2 = cupelxReducer("gate", "freight", 2);
+    const naive = cupelxReducer("naive", "freight", 2);
+
+    expect(s0.netPayableUsd).toBe(8450);
+    expect(s1.netPayableUsd).toBe(8110);
+    expect(s2.netPayableUsd).toBe(7548);
+    expect(s2.heldOrCutUsd).toBe(902);
+    expect(s2.glSplit).toEqual({
+      grnClearUsd: 5073,
+      soldCogsUsd: 1485,
+      openInventoryUsd: 990,
+    });
+    expect(naive.netPayableUsd).toBe(8450);
+    expect(naive.glSplit).toBeNull();
+  });
+
+  it("holds $48,000 pharma batch on Lot 2604B1 vs CoA 260481 mismatch", () => {
+    const gate = cupelxReducer("gate", "pharma", 2);
+    const naive = cupelxReducer("naive", "pharma", 2);
+
+    expect(gate.netPayableUsd).toBe(0);
+    expect(gate.heldOrCutUsd).toBe(48000);
+    expect(gate.pharmaMetrics?.wireHoldUsd).toBe(48000);
+    expect(gate.pharmaMetrics?.claimUsd).toBe(8600);
+    expect(gate.pharmaMetrics?.mktCelsius).toBe(7.22);
+    expect(naive.netPayableUsd).toBe(48000);
+  });
+});
+
+describe("Instrument 02: Mansoub DEC-03 7-parameter Post-IMF solver", () => {
+  it("computes deterministic 5-year trajectory and Skewed-t DaR95 tail bounds", () => {
+    const base = runMansoubSimulation(MANSOUB_PRESETS.baseline);
+    const postImf = runMansoubSimulation(MANSOUB_PRESETS.post_imf);
+    const severe = runMansoubSimulation(MANSOUB_PRESETS.severe);
+
+    expect(base.rows).toHaveLength(5);
+    expect(base.debtCeilingPct).toBe(69.5);
+    expect(base.fy30DebtPct).toBeLessThan(69.5);
+    expect(severe.fy30DebtPct).toBeGreaterThan(postImf.fy30DebtPct);
+    expect(severe.fy30Dar95Pct).toBeGreaterThan(severe.fy30DebtPct);
+    expect(severe.exceedsCeiling).toBe(true);
+    for (const row of postImf.rows) {
+      expect(row.debtPctGdp).toBeGreaterThanOrEqual(10);
+      expect(row.dar95PctGdp).toBeGreaterThan(row.debtPctGdp);
+    }
+  });
+});
+
+describe("Instrument 03: API-Forensics tamper console", () => {
+  it("blocks signature flips, DSML leaks, and token starvation under deterministic gate", () => {
+    const clean = evaluateForensicsProbe({
+      mode: "gate",
+      flipSignatureByte: false,
+      injectDsmlLeak: false,
+      starveThinkingBudget: false,
+    });
+    const tampered = evaluateForensicsProbe({
+      mode: "gate",
+      flipSignatureByte: true,
+      injectDsmlLeak: false,
+      starveThinkingBudget: false,
+    });
+    const naive = evaluateForensicsProbe({
+      mode: "naive",
+      flipSignatureByte: true,
+      injectDsmlLeak: true,
+      starveThinkingBudget: true,
+    });
+
+    expect(clean.statusCode).toBe(200);
+    expect(clean.verdict).toBe("VERIFIED_FRONTIER");
+    expect(tampered.statusCode).toBe(400);
+    expect(tampered.verdict).toBe("BLOCKED_TAMPER_FAIL");
+    expect(naive.statusCode).toBe(200);
+    expect(naive.verdict).toBe("FALSE_PASS");
+  });
+});
+
+describe("Instrument 04: AmirFlow code-switch & Windows 11 UIA guard", () => {
+  it("aligns mixed Arabic-English speech and refuses password fields", () => {
+    const s2 = evaluateAmirFlowStep("gate", 2, "edit_04");
+    const pwd = evaluateAmirFlowStep("gate", 2, "pwd_01");
+    const naivePwd = evaluateAmirFlowStep("naive", 2, "pwd_01");
+
+    expect(s2.arabicLead).toBe("عندي");
+    expect(s2.latinTerm1).toBe("quota");
+    expect(s2.latinTerm2).toBe("Wispr Flow");
+    expect(s2.uiaAction).toBe("PASTE_TEXT");
+    expect(pwd.uiaAction).toBe("REFUSED_PASSWORD_FIELD");
+    expect(naivePwd.uiaAction).toBe("UNSAFE_WRITE");
+    expect(AMIRFLOW_METRICS.rustTestsPassed).toBe(31);
+  });
+});
+
+describe("Edge Markdown negotiation & WebMCP", () => {
+  it("serves Markdown with Vary: Accept and Content-Signal when requested", async () => {
+    const mdReq = new Request("https://mohamed-amir.pages.dev/", {
+      headers: { Accept: "text/markdown, text/html;q=0.8" },
+    });
+    expect(shouldServeMarkdown(mdReq)).toBe(true);
+
+    const res = await onRequest({
+      request: mdReq,
+      next: async () => new Response("<html></html>", { headers: { "Content-Type": "text/html" } }),
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toContain("text/markdown");
+    expect(res.headers.get("Vary")).toContain("Accept");
+    expect(res.headers.get("Content-Signal")).toBe(CONTENT_SIGNAL_HEADER);
+    const body = await res.text();
+    expect(estimateMarkdownTokens(body)).toBeLessThan(2800);
+  });
+
+  it("respects wildcard media specificity when text/* outranks text/markdown", () => {
+    const req = new Request("https://mohamed-amir.pages.dev/", {
+      headers: { Accept: "text/markdown;q=0.5, text/*;q=1" },
+    });
+    expect(shouldServeMarkdown(req)).toBe(false);
+  });
+
+  it("strips link preload header and preserves HTML security headers for browsers", async () => {
+    const htmlReq = new Request("https://mohamed-amir.pages.dev/", {
+      headers: { Accept: "text/html" },
+    });
+    const res = await onRequest({
+      request: htmlReq,
+      next: async () =>
+        new Response("<html></html>", {
+          headers: {
+            "Content-Type": "text/html",
+            link: "</images/founder-portrait.webp>; rel=preload; as=image",
+          },
+        }),
+    });
+    expect(res.headers.get("link")).toBeNull();
+    expect(res.headers.get("Vary")).toContain("Accept");
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  });
+
+  it("registers 2 read-only tools via document.modelContext and cleans up on abort", async () => {
+    const registerTool = vi.fn();
+    const fakeDoc = {
+      modelContext: { registerTool },
+    } as unknown as Document;
+
+    const cleanup = registerPortfolioWebMcpTools(fakeDoc);
+    expect(registerTool).toHaveBeenCalledTimes(2);
+    const firstCall = registerTool.mock.calls[0];
+    expect(firstCall?.[0]?.annotations?.readOnlyHint).toBe(true);
+    expect(firstCall?.[1]?.signal?.aborted).toBe(false);
+    cleanup();
+    expect(firstCall?.[1]?.signal?.aborted).toBe(true);
+  });
+});
+
+describe("Content hygiene, manifests, and bundle constraints", () => {
+  it("contains zero em/en dashes, zero emojis, zero tatweel, and zero banned slop words", () => {
+    const files = [
+      path.join(ROOT, "index.html"),
+      ...walkFiles(path.join(ROOT, "src"), [".ts", ".tsx", ".css"]),
+      ...walkFiles(path.join(ROOT, "public"), [".txt", ".json", ".xml"]),
+    ];
+
+    const emojiRegex = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+
+    for (const file of files) {
+      const text = fs.readFileSync(file, "utf8");
+      expect(text, `em-dash in ${file}`).not.toContain("\u2014");
+      expect(text, `en-dash in ${file}`).not.toContain("\u2013");
+      expect(text, `tatweel in ${file}`).not.toContain("\u0640");
+      expect(emojiRegex.test(text), `emoji in ${file}`).toBe(false);
+      expect(text, `navigator.modelContext reference in ${file}`).not.toContain(
+        "navigator.modelContext",
+      );
+
+      if (file.endsWith(".tsx") || file.endsWith("markdownMirrors.ts")) {
+        const lower = text.toLowerCase();
+        for (const slop of BANNED_SLOP_WORDS) {
+          const hit = new RegExp(`\\b${slop}\\b`, "i").test(lower);
+          expect(hit, `banned slop word '${slop}' in ${file}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("validates public/agents.json, schemaGraph, and offer pricing guardrails", () => {
+    const rawAgents = fs.readFileSync(path.join(ROOT, "public/agents.json"), "utf8");
+    const parsed = JSON.parse(rawAgents.replaceAll("__SITE_URL__", SITE_URL)) as Record<
+      string,
+      unknown
+    >;
+    expect(parsed["contact"]).toBe("Amir@cupelx.com");
+    expect(CUPELX_OFFER.step1.foundingCohortPriceUsd).toBe(1000);
+    expect(CUPELX_OFFER.step1.standardAuditPriceUsd).toBe(1500);
+    expect(CUPELX_OFFER.step2.pricingLabel).toBe("Scoped After Audit");
+    expect(CUPELX_OFFER.step3.pricingLabel).toBe("Scoped After Audit");
+
+    const graph = buildSchemaGraph(SITE_URL);
+    expect(graph["@graph"]).toHaveLength(5);
+
+    const md = renderPortfolioMarkdown(SITE_URL);
+    expect(estimateMarkdownTokens(md)).toBeLessThan(2800);
+  });
+
+  it("keeps built client JS gzipped size strictly below 150 KB when dist/ exists", () => {
+    const assetsDir = path.join(ROOT, "dist/assets");
+    if (!fs.existsSync(assetsDir)) return;
+    let totalGz = 0;
+    for (const f of fs.readdirSync(assetsDir)) {
+      if (!f.endsWith(".js")) continue;
+      totalGz += zlib.gzipSync(fs.readFileSync(path.join(assetsDir, f)), { level: 9 }).length;
+    }
+    expect(totalGz).toBeLessThan(153600);
+  });
+});

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mohamed Amir | Applied AI &amp; Deterministic Systems Architect</title>
+    <meta
+      name="description"
+      content="Interactive engineering workbench of Dr. Mohamed Amir, DVM. Playable instruments across pre-payment trade auditing (CupelX), sovereign Post-IMF fiscal solvers (Mansoub DEC-03), cryptographic API forensics, and native Rust voice dictation (AmirFlow)."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href="__SITE_URL__/" />
+    <link rel="alternate" type="text/markdown" href="__SITE_URL__/index.md" title="Markdown Dossier" />
+    <meta property="og:type" content="profile" />
+    <meta property="og:title" content="Mohamed Amir | Applied AI &amp; Deterministic Systems Architect" />
+    <meta
+      property="og:description"
+      content="Four playable deterministic instruments across trade verification, macro-fiscal modeling, API tamper forensics, and native Rust desktop systems."
+    />
+    <meta property="og:url" content="__SITE_URL__/" />
+    <meta property="og:image" content="__SITE_URL__/images/founder-portrait.webp" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      (function () {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var qTheme = params.get("theme");
+          var stored = window.localStorage.getItem("amir_portfolio_theme");
+          var sysDark =
+            window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var theme =
+            qTheme === "dark" || qTheme === "light"
+              ? qTheme
+              : stored === "dark" || stored === "light"
+                ? stored
+                : sysDark
+                  ? "dark"
+                  : "light";
+          document.documentElement.setAttribute("data-theme", theme);
+        } catch (e) {
+          document.documentElement.setAttribute("data-theme", "light");
+        }
+      })();
+    </script>
+    <script type="application/ld+json">
+      __JSON_LD_GRAPH__
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

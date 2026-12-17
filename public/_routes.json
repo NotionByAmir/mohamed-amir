@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "include": [
+    "/",
+    "/index.html"
+  ],
+  "exclude": [
+    "/assets/*",
+    "/fonts/*",
+    "/images/*",
+    "/*.png",
+    "/*.webp",
+    "/*.svg",
+    "/*.ico",
+    "/*.txt",
+    "/*.xml",
+    "/*.json",
+    "/*.md",
+    "/*.webmanifest"
+  ]
+}

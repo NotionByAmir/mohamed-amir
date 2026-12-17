@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "2026-12-17",
+  "name": "Mohamed Amir",
+  "formalName": "Dr. Mohamed Amir, DVM",
+  "role": "Principal Applied AI & Deterministic Systems Architect",
+  "url": "__SITE_URL__",
+  "contact": "Amir@cupelx.com",
+  "colophon": "Amir Systems (أمير سيستمز - تصميم وتطوير البرمجيات ونظم المعلومات)",
+  "contentSignal": "search=yes, ai-input=yes, ai-train=no",
+  "markdownNegotiation": {
+    "acceptHeader": "text/markdown",
+    "queryFallback": "?format=md",
+    "routes": ["/"],
+    "staticMirrors": ["/index.md"]
+  },
+  "cupelxPricingGuardrail": {
+    "step1": {
+      "title": "72-Hour Historical Audit",
+      "foundingCohortActive": true,
+      "foundingCohortPriceUsd": 1000,
+      "foundingCohortSlots": 2,
+      "standardAuditPriceUsd": 1500,
+      "packetCount": 5,
+      "historyDays": 90,
+      "erpLoginRequired": false,
+      "refundThresholdPacketUsd": 1000,
+      "refundThresholdAnnualUsd": 10000,
+      "creditPercent": 100,
+      "creditWindowDays": 30
+    },
+    "step2": {
+      "title": "21-Day Production Setup",
+      "publicLabel": "Scoped After Audit"
+    },
+    "step3": {
+      "title": "Ongoing Platform & Rule Maintenance",
+      "publicLabel": "Scoped After Audit"
+    },
+    "supportedErps": ["Odoo", "SAP Business One", "Oracle NetSuite", "QuickBooks Online"]
+  },
+  "webmcp": {
+    "surface": "document.modelContext.registerTool",
+    "tools": [
+      {
+        "name": "get_principal_systems_dossier",
+        "readOnly": true,
+        "description": "Return Dr. Mohamed Amir's verified systems architecture dossier, flagship metrics, and CupelX Step-1 audit offer terms."
+      },
+      {
+        "name": "simulate_deterministic_audit_gate",
+        "readOnly": true,
+        "description": "Run deterministic math and verification gates for CupelX packets, Mansoub DEC-03 Post-IMF debt curve, or API-Forensics probes."
+      }
+    ]
+  },
+  "artifacts": {
+    "llmsTxt": "__SITE_URL__/llms.txt",
+    "llmsFullTxt": "__SITE_URL__/llms-full.txt",
+    "indexMd": "__SITE_URL__/index.md",
+    "cupelx": "https://cupelx.com",
+    "cupelxChallenge": "https://cupelx.com/challenge",
+    "mansoub": "https://notionbyamir.github.io/mansoub-dec03/",
+    "github": "https://github.com/NotionByAmir",
+    "linkedin": "https://www.linkedin.com/in/itsmohamedamir"
+  }
+}
