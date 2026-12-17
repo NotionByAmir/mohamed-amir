@@ -21,30 +21,6 @@ function BaseIcon({ children, ...props }: IconProps) {
   );
 }
 
-export function PersonalCoordinateMark() {
-  return (
-    <span
-      className="inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[7px] border border-[var(--border-strong)] bg-[var(--bg-well)] text-[var(--ink-primary)]"
-      aria-hidden="true"
-    >
-      <svg
-        viewBox="0 0 24 24"
-        width="18"
-        height="18"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.75}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3" />
-        <path d="M7.5 16V8l3.2 4.5L14 8v8" />
-        <path d="M16 16l2.2-8 2.3 8M16.7 13.5h3.1" />
-      </svg>
-    </span>
-  );
-}
-
 export function IconSun(props: IconProps) {
   return (
     <BaseIcon {...props}>

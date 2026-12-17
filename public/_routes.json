@@ -13,6 +13,8 @@
     "/*.webp",
     "/*.svg",
     "/*.ico",
+    "/favicon*",
+    "/apple-touch-icon*",
     "/*.txt",
     "/*.xml",
     "/*.json",

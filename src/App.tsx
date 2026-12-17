@@ -6,13 +6,7 @@ import { FloatingDock } from "./components/FloatingDock";
 import {
   IconArrowUpRight,
   IconCodeFile,
-  IconCommand,
   IconCopy,
-  IconMoon,
-  IconSun,
-  IconVolumeOff,
-  IconVolumeOn,
-  PersonalCoordinateMark,
 } from "./components/Icons";
 import { InstrumentAmirFlow } from "./components/InstrumentAmirFlow";
 import { InstrumentCupelX } from "./components/InstrumentCupelX";
@@ -36,6 +30,19 @@ function resolveInitialTheme(): "light" | "dark" {
   return "light";
 }
 
+function formatCairoClock(): string {
+  try {
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Cairo",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(new Date());
+  } catch {
+    return "--:--";
+  }
+}
+
 export function App() {
   const [theme, setTheme] = useState<"light" | "dark">(resolveInitialTheme);
   const [viewMode, setViewMode] = useState<"human" | "markdown">("human");
@@ -44,6 +51,14 @@ export function App() {
   const [activeSheet, setActiveSheet] = useState<SheetProjectId | null>(null);
   const [copiedNotice, setCopiedNotice] = useState("");
   const [activeSection, setActiveSection] = useState("work-cupelx");
+  const [cairoTime, setCairoTime] = useState<string>(formatCairoClock);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setCairoTime(formatCairoClock());
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -146,63 +161,8 @@ export function App() {
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
       <div className="mx-auto max-w-[1040px] px-4 sm:px-8">
-        {/* Quiet Minimal Top Bar */}
-        <header className="flex items-center justify-between gap-4 pt-4 pb-2">
-          <div className="flex items-center gap-3">
-            <PersonalCoordinateMark />
-            <span className="font-mono text-xs text-[var(--ink-secondary)]">Cairo</span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleToggleSound}
-              aria-pressed={soundEnabled}
-              aria-label={soundEnabled ? "Mute tactile clicks" : "Enable tactile clicks"}
-              title={soundEnabled ? "Sound on" : "Sound off"}
-              className="spring-btn inline-flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
-            >
-              {soundEnabled ? (
-                <IconVolumeOn className="h-4 w-4" />
-              ) : (
-                <IconVolumeOff className="h-4 w-4" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                playMechanicalTick("click", soundEnabled);
-                handleToggleTheme();
-              }}
-              aria-label={theme === "dark" ? "Switch to Light mode" : "Switch to Dark mode"}
-              title={theme === "dark" ? "Light mode" : "Dark mode"}
-              className="spring-btn inline-flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
-            >
-              {theme === "dark" ? (
-                <IconSun className="h-4 w-4" />
-              ) : (
-                <IconMoon className="h-4 w-4" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                playMechanicalTick("click", soundEnabled);
-                setPaletteOpen(true);
-              }}
-              aria-label="Open command palette (Ctrl+K)"
-              className="spring-btn inline-flex h-[38px] items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 font-mono text-xs text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
-            >
-              <IconCommand className="h-3.5 w-3.5" />
-              <span>K</span>
-            </button>
-          </div>
-        </header>
-
-        {/* Human Sculptural Masthead & Now Pulse */}
-        <section aria-labelledby="hero-title" className="pt-4 pb-6 sm:pt-5 sm:pb-7">
+        {/* Human Sculptural Masthead & Live Cairo EET Pulse */}
+        <header aria-labelledby="hero-title" className="pt-8 pb-6 sm:pt-10 sm:pb-7">
           <div className="flex items-center gap-3.5">
             <div className="h-[60px] w-[60px] shrink-0 overflow-hidden rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] p-[2px] shadow-xs">
               <img
@@ -221,8 +181,16 @@ export function App() {
               >
                 {PRINCIPAL_PROFILE.name}
               </h1>
-              <div className="mt-0.5 text-sm text-[var(--ink-secondary)]">
-                {PRINCIPAL_PROFILE.role} · Cairo
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-[var(--ink-secondary)]">
+                <span>{PRINCIPAL_PROFILE.role} · Cairo</span>
+                <span aria-hidden="true">·</span>
+                <bdi
+                  dir="ltr"
+                  data-numeric-readout="true"
+                  className="font-mono text-xs text-[var(--ink-secondary)] tabular-nums"
+                >
+                  {cairoTime} EET
+                </bdi>
               </div>
             </div>
           </div>
@@ -240,7 +208,7 @@ export function App() {
             Now in Cairo: building trade audit tools at CupelX, sovereign fiscal models, and
             quiet native voice tools.
           </p>
-        </section>
+        </header>
 
         {/* Main Gallery Canvas or Edge Markdown View */}
         <main>
@@ -337,6 +305,7 @@ export function App() {
                     <div className="w-full flex [&>article]:w-full">
                       <InstrumentAmirFlow
                         soundEnabled={soundEnabled}
+                        theme={theme}
                         onOpenNotes={() => setActiveSheet("amirflow")}
                       />
                     </div>
@@ -345,6 +314,7 @@ export function App() {
               </section>
 
               <CraftExplorations
+                theme={theme}
                 onOpenMarkdown={() => {
                   playMechanicalTick("snap", soundEnabled);
                   setViewMode("markdown");
@@ -433,6 +403,7 @@ export function App() {
         viewMode={viewMode}
         soundEnabled={soundEnabled}
         activeSection={activeSection}
+        hidden={activeSheet !== null || paletteOpen}
         onToggleTheme={handleToggleTheme}
         onToggleViewMode={handleToggleViewMode}
         onToggleSound={handleToggleSound}

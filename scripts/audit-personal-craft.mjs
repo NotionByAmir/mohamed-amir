@@ -14,6 +14,8 @@ const MIME_TYPES = {
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
   ".webp": "image/webp",
   ".mp4": "video/mp4",
   ".woff2": "font/woff2",
@@ -379,25 +381,109 @@ const AUDIT_EXPRESSION = `(async () => {
   ];
   const jargonHits = bannedJargon.filter((term) => visibleText.includes(term));
 
-  // 6. Self-hosted Fraunces Italic font check (confirm registered & loaded)
+  // 6. Self-hosted Fraunces Italic & IBM Plex Sans Arabic font check (confirm registered & loaded)
   const frauncesFaceLoaded = Array.from(document.fonts).some(
     (f) => f.family.replace(/["']/g, "") === "Fraunces" && f.style === "italic" && f.status === "loaded",
   );
   const frauncesLoaded = frauncesFaceLoaded && document.fonts.check("italic 600 28px Fraunces");
+  const arabicFaceLoaded = Array.from(document.fonts).some(
+    (f) => f.family.replace(/["']/g, "") === "IBM Plex Sans Arabic" && f.weight === "600" && f.status === "loaded",
+  );
 
   // 7. Cinema Video check
   const videoReady = video
     ? { readyState: video.readyState, videoWidth: video.videoWidth, videoHeight: video.videoHeight }
     : null;
 
-  // 8. ZWJ Kashida SVG + Zero Tatweel check
-  const kashidaEl = document.querySelector("[data-testid='kashida-word']");
-  const kashidaText = kashidaEl?.textContent || "";
-  const kashidaOk =
-    Boolean(kashidaEl) &&
-    kashidaText.includes("\\u200D") &&
-    !kashidaText.includes("\\u0640") &&
-    Boolean(kashidaEl.querySelector("svg path"));
+  // 8. Unified HiDPI Canvas Kashida Pixel-Continuity Proof
+  const inspectKashidaCanvas = () => {
+    const canvas = document.querySelector("canvas[data-testid='kashida-canvas']");
+    if (!canvas) return { ok: false, reason: "missing canvas" };
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return { ok: false, reason: "no 2d ctx" };
+    const dpr = Number(canvas.dataset.dpr || 1);
+    const joinLeftPx = Number(canvas.dataset.joinLeftPx || 0);
+    const joinRightPx = Number(canvas.dataset.joinRightPx || 0);
+    const stemYPx = Number(canvas.dataset.stemYPx || 0);
+    const word = canvas.dataset.word || "";
+    const w = canvas.width;
+    const h = canvas.height;
+    if (!w || !h || joinRightPx <= joinLeftPx) {
+      return { ok: false, reason: "invalid bounds", w, h, joinLeftPx, joinRightPx };
+    }
+    const img = ctx.getImageData(0, 0, w, h).data;
+    const startCol = Math.max(0, joinLeftPx - Math.round(4 * dpr));
+    const endCol = Math.min(w - 1, joinRightPx + Math.round(4 * dpr));
+    const yBandTop = Math.max(0, Math.round(stemYPx - 10 * dpr));
+    const yBandBot = Math.min(h - 1, Math.round(stemYPx + 10 * dpr));
+    let gapCols = 0;
+    let maxVertOffset = 0;
+    for (let x = startCol; x <= endCol; x++) {
+      let ySum = 0;
+      let aSum = 0;
+      for (let y = yBandTop; y <= yBandBot; y++) {
+        const a = img[(y * w + x) * 4 + 3] || 0;
+        if (a >= 32) {
+          ySum += y * a;
+          aSum += a;
+        }
+      }
+      if (aSum === 0) {
+        gapCols += 1;
+      } else if (x >= joinLeftPx + Math.round(2 * dpr) && x <= joinRightPx - Math.round(2 * dpr)) {
+        const colCy = ySum / aSum;
+        const delta = Math.abs(colCy - stemYPx);
+        if (delta > maxVertOffset) maxVertOffset = delta;
+      }
+    }
+    return {
+      ok: word === "بيان" && gapCols === 0 && maxVertOffset <= 4.5 * dpr,
+      word,
+      gapCols,
+      maxVertOffset: Number(maxVertOffset.toFixed(2)),
+      joinSpanPx: joinRightPx - joinLeftPx,
+      stemYPx,
+      dpr,
+    };
+  };
+  const kashidaDefault = inspectKashidaCanvas();
+
+  // 8b. Zero Competitor / Zero Jargon / Zero .pages.dev & Single-Dock + Checkerboard Gates
+  const forbiddenVisible = ["Wispr", "ZWJ", ".pages.dev"];
+  const forbiddenVisibleHits = forbiddenVisible.filter((t) =>
+    visibleText.toLowerCase().includes(t.toLowerCase()),
+  );
+  const maMonogramHits = Array.from(document.querySelectorAll("header svg, nav svg, span"))
+    .filter((el) => {
+      const txt = (el.textContent || "").trim();
+      return txt === "MA";
+    }).length;
+  const dock = document.querySelector("nav[aria-label='Gallery quick dock']");
+  const extraChromeControls = Array.from(
+    document.querySelectorAll("button[aria-label*='command palette'], button[aria-label*='Dark mode'], button[aria-label*='Light mode'], button[aria-label*='tactile clicks']"),
+  ).filter((btn) => !dock || !dock.contains(btn)).length;
+
+  const currentTheme = document.documentElement.getAttribute("data-theme") || "light";
+  const stageLuminance = {};
+  for (const name of ["cupelx", "mansoub", "forensics", "amirflow"]) {
+    const el = document.querySelector("[data-bento-stage='" + name + "']");
+    if (el) {
+      const bg = parseRgb(getComputedStyle(el).backgroundColor);
+      if (bg) stageLuminance[name] = Number(relLum(bg).toFixed(4));
+    }
+  }
+
+  // 8c. RTL BiDi Bounding-Box Gate on AmirFlow
+  const scriptEl = document.querySelector("[data-testid='amirflow-script']");
+  const arabicOpenEl = document.querySelector("[data-testid='amirflow-arabic-open']");
+  const deployBdiEl = document.querySelector("[data-testid='amirflow-bdi-2']");
+  const amirflowRtlOk = Boolean(
+    scriptEl &&
+    getComputedStyle(scriptEl).direction === "rtl" &&
+    arabicOpenEl &&
+    deployBdiEl &&
+    arabicOpenEl.getBoundingClientRect().left > deployBdiEl.getBoundingClientRect().left,
+  );
 
   // 9. Contrast >= 4.5:1 & tabular-nums & overflow
   const contrastFailures = [];
@@ -445,8 +531,15 @@ const AUDIT_EXPRESSION = `(async () => {
     visibleWordCount,
     jargonHits,
     frauncesLoaded,
+    arabicFaceLoaded,
     videoReady,
-    kashidaOk,
+    kashidaDefault,
+    forbiddenVisibleHits,
+    maMonogramHits,
+    extraChromeControls,
+    currentTheme,
+    stageLuminance,
+    amirflowRtlOk,
     contrastFailures,
     nonTabularReadouts,
     overflowPx,
@@ -522,11 +615,34 @@ async function runAudit() {
         if (!report.frauncesLoaded) {
           failures.push("frauncesLoaded=false");
         }
+        if (!report.arabicFaceLoaded) {
+          failures.push("arabicFaceLoaded=false");
+        }
         if (!report.videoReady || report.videoReady.readyState < 2 || report.videoReady.videoWidth < 960) {
           failures.push(`videoReady=${JSON.stringify(report.videoReady)}`);
         }
-        if (!report.kashidaOk) {
-          failures.push("kashidaOk=false");
+        if (!report.kashidaDefault?.ok) {
+          failures.push(`kashidaDefault=${JSON.stringify(report.kashidaDefault)}`);
+        }
+        if (report.forbiddenVisibleHits.length > 0) {
+          failures.push(`forbiddenVisibleHits=${JSON.stringify(report.forbiddenVisibleHits)}`);
+        }
+        if (report.maMonogramHits > 0) {
+          failures.push(`maMonogramHits=${report.maMonogramHits}`);
+        }
+        if (report.extraChromeControls > 0) {
+          failures.push(`extraChromeControls=${report.extraChromeControls}`);
+        }
+        if (!report.amirflowRtlOk) {
+          failures.push("amirflowRtlOk=false");
+        }
+        if (theme === "light") {
+          const lum = report.stageLuminance || {};
+          if (
+            !(lum.cupelx < 0.08 && lum.forensics < 0.08 && lum.mansoub > 0.72 && lum.amirflow > 0.72)
+          ) {
+            failures.push(`checkerboardLightFailed=${JSON.stringify(lum)}`);
+          }
         }
         if (report.contrastFailures.length > 0) {
           failures.push(`contrastFailures=${JSON.stringify(report.contrastFailures.slice(0, 5))}`);
@@ -539,7 +655,7 @@ async function runAudit() {
         }
 
         console.log(
-          `[AUDIT ${theme.toUpperCase()} ${vp.width}px] words=${report.visibleWordCount} fraunces=${report.frauncesLoaded} video=${report.videoReady?.videoWidth}x${report.videoReady?.videoHeight} kashida=${report.kashidaOk} overflow=${report.overflowPx}px contrastFails=${report.contrastFailures.length}`,
+          `[AUDIT ${theme.toUpperCase()} ${vp.width}px] words=${report.visibleWordCount} fraunces=${report.frauncesLoaded} video=${report.videoReady?.videoWidth}x${report.videoReady?.videoHeight} kashidaGap=${report.kashidaDefault?.gapCols} rtl=${report.amirflowRtlOk} overflow=${report.overflowPx}px contrastFails=${report.contrastFailures.length}`,
         );
 
         if (failures.length > 0) {
@@ -585,14 +701,46 @@ async function runAudit() {
     await cdp.send("Page.navigate", { url: `${baseUrl}/?theme=light` });
     await waitMs(450);
 
-    // 1. Open CupelX Field Notes sheet, screenshot it, then run interaction checks
+    // 0. Check all 4 favicon assets + cache-bust tags + zero Wispr across llms/markdown files
+    for (const fav of ["favicon.ico", "favicon-64.png", "apple-touch-icon.png", "favicon.svg"]) {
+      const fp = path.join(DIST_DIR, fav);
+      if (!fs.existsSync(fp) || fs.statSync(fp).size <= 200) {
+        throw new Error(`Invalid or missing favicon in dist/: ${fav}`);
+      }
+    }
+    const distIndexHtml = fs.readFileSync(path.join(DIST_DIR, "index.html"), "utf8");
+    if (!distIndexHtml.includes("?v=20261217c")) {
+      throw new Error("Missing ?v=20261217c cache-bust query param in dist/index.html");
+    }
+    for (const docPath of [
+      path.join(ROOT, "public/llms.txt"),
+      path.join(ROOT, "public/llms-full.txt"),
+      path.join(ROOT, "src/lib/markdownMirrors.ts"),
+    ]) {
+      const docText = fs.readFileSync(docPath, "utf8");
+      if (/wispr/i.test(docText)) {
+        throw new Error(`Forbidden Wispr reference found in ${docPath}`);
+      }
+    }
+
+    // 1. Open CupelX Field notes sheet, verify FloatingDock hidden/inert, screenshot it, then run interaction checks
     const sheetOpenRes = await cdp.send("Runtime.evaluate", {
       expression: `(async () => {
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-        const btn = Array.from(document.querySelectorAll("#work-cupelx button")).find((b) => b.textContent?.includes("Field Notes"));
+        const btn = Array.from(document.querySelectorAll("#work-cupelx button")).find((b) => b.textContent?.includes("Field notes"));
         btn?.click();
-        await wait(120);
+        await wait(320);
         const sheet = document.querySelector("[data-testid='engineering-sheet']");
+        const dock = document.querySelector("[data-testid='floating-dock']");
+        const dockCs = dock ? getComputedStyle(dock) : null;
+        const dockHidden = Boolean(
+          dock &&
+          dock.getAttribute("aria-hidden") === "true" &&
+          dock.hasAttribute("inert") &&
+          dockCs &&
+          dockCs.opacity === "0" &&
+          dockCs.pointerEvents === "none",
+        );
         const hasSvg = Boolean(sheet?.querySelector("svg[role='img']"));
         const pharmaBtn = Array.from(sheet?.querySelectorAll("button") || []).find((b) => b.textContent?.includes("#INV-2604"));
         pharmaBtn?.click();
@@ -602,7 +750,7 @@ async function runAudit() {
           cupelxText = document.querySelector("[data-testid='cupelx-net-payable']")?.textContent?.trim() || "";
           if (cupelxText === "$0.00") break;
         }
-        return { sheetMounted: Boolean(sheet), hasSvg, cupelxText };
+        return { sheetMounted: Boolean(sheet), dockHidden, hasSvg, cupelxText };
       })()`,
       awaitPromise: true,
       returnByValue: true,
@@ -644,21 +792,85 @@ async function runAudit() {
         await wait(60);
         const forensicsStatus = document.querySelector("[data-testid='forensics-surface-status']")?.textContent?.trim();
 
-        // 6. AmirFlow script morph
+        // 6. AmirFlow script morph + RTL bounding box
         const morphBtn = document.querySelector("[data-testid='amirflow-morph-btn']");
         morphBtn?.click();
         await wait(60);
         const rawScript = document.querySelector("[data-testid='amirflow-script']")?.textContent?.trim() || "";
         morphBtn?.click();
         await wait(60);
-        const bilingualScript = document.querySelector("[data-testid='amirflow-script']")?.textContent?.trim() || "";
+        const scriptEl = document.querySelector("[data-testid='amirflow-script']");
+        const bilingualScript = scriptEl?.textContent?.trim() || "";
+        const arabicOpenRect = document.querySelector("[data-testid='amirflow-arabic-open']")?.getBoundingClientRect();
+        const deployBdiRect = document.querySelector("[data-testid='amirflow-bdi-2']")?.getBoundingClientRect();
+        const rtlOrderOk = Boolean(
+          scriptEl &&
+          getComputedStyle(scriptEl).direction === "rtl" &&
+          arabicOpenRect &&
+          deployBdiRect &&
+          arabicOpenRect.left > deployBdiRect.left,
+        );
 
-        // 7. ZWJ Kashida stretch
-        const kashidaSvgBefore = Number(document.querySelector("[data-testid='kashida-word'] svg")?.getAttribute("width") || 0);
+        // 7. Stretched Canvas Kashida Pixel-Continuity Proof
+        const readCanvasProof = () => {
+          const canvas = document.querySelector("canvas[data-testid='kashida-canvas']");
+          const ctx = canvas?.getContext("2d");
+          if (!canvas || !ctx) return { ok: false, joinSpanPx: 0, gapCols: -1 };
+          const dpr = Number(canvas.dataset.dpr || 1);
+          const joinLeftPx = Number(canvas.dataset.joinLeftPx || 0);
+          const joinRightPx = Number(canvas.dataset.joinRightPx || 0);
+          const stemYPx = Number(canvas.dataset.stemYPx || 0);
+          const w = canvas.width;
+          const h = canvas.height;
+          const img = ctx.getImageData(0, 0, w, h).data;
+          const startCol = Math.max(0, joinLeftPx - Math.round(4 * dpr));
+          const endCol = Math.min(w - 1, joinRightPx + Math.round(4 * dpr));
+          const yBandTop = Math.max(0, Math.round(stemYPx - 10 * dpr));
+          const yBandBot = Math.min(h - 1, Math.round(stemYPx + 10 * dpr));
+          let gapCols = 0;
+          let maxVertOffset = 0;
+          for (let x = startCol; x <= endCol; x++) {
+            let ySum = 0;
+            let aSum = 0;
+            for (let y = yBandTop; y <= yBandBot; y++) {
+              const a = img[(y * w + x) * 4 + 3] || 0;
+              if (a >= 32) {
+                ySum += y * a;
+                aSum += a;
+              }
+            }
+            if (aSum === 0) {
+              gapCols += 1;
+            } else if (x >= joinLeftPx + Math.round(2 * dpr) && x <= joinRightPx - Math.round(2 * dpr)) {
+              const delta = Math.abs(ySum / aSum - stemYPx);
+              if (delta > maxVertOffset) maxVertOffset = delta;
+            }
+          }
+          return {
+            ok: gapCols === 0 && maxVertOffset <= 4.5 * dpr,
+            gapCols,
+            maxVertOffset: Number(maxVertOffset.toFixed(2)),
+            joinSpanPx: joinRightPx - joinLeftPx,
+          };
+        };
+
+        const kashidaBefore = readCanvasProof();
         const scrubber = document.querySelector("[data-testid='kashida-scrubber']");
+        scrubber?.scrollIntoView({ block: "center" });
         scrubber?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
-        await wait(450);
-        const kashidaSvgAfter = Number(document.querySelector("[data-testid='kashida-word'] svg")?.getAttribute("width") || 0);
+        scrubber?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+        scrubber?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+        await wait(550);
+        const kashidaAfter = readCanvasProof();
+
+        const getBox = (sel) => {
+          const el = document.querySelector(sel);
+          if (!el) return null;
+          el.scrollIntoView({ block: "center" });
+          const r = el.getBoundingClientRect();
+          return { x: Math.max(0, r.left - 8), y: Math.max(0, r.top - 8), width: r.width + 16, height: r.height + 16 };
+        };
+        const kashidaCropBox = getBox("#craft article:first-child");
 
         // 8. Craft Agent .md toggle and back
         const openMdBtn = document.querySelector("[data-testid='craft-open-md']");
@@ -676,9 +888,14 @@ async function runAudit() {
           beforeDebt,
           afterDebt,
           forensicsStatus,
-          rawHasArabic: rawScript.includes("ويسبر فلو"),
-          bilingualHasLatin: bilingualScript.includes("Wispr Flow"),
-          kashidaStretched: kashidaSvgAfter > kashidaSvgBefore,
+          rawHasArabic: rawScript.includes("راجع الليتنسي قبل الديبلوي"),
+          bilingualHasLatencyAndDeploy:
+            bilingualScript.includes("latency") && bilingualScript.includes("deploy"),
+          rtlOrderOk,
+          kashidaBefore,
+          kashidaAfter,
+          kashidaStretched: kashidaAfter.ok && kashidaAfter.joinSpanPx > kashidaBefore.joinSpanPx,
+          kashidaCropBox,
           mdVisible,
         };
       })()`,
@@ -691,6 +908,7 @@ async function runAudit() {
     console.log("[INTERACTIONS]", JSON.stringify(ix));
     if (
       !sheetInfo?.sheetMounted ||
+      !sheetInfo?.dockHidden ||
       !sheetInfo?.hasSvg ||
       sheetInfo?.cupelxText !== "$0.00" ||
       !ix?.sheetClosed ||
@@ -700,7 +918,8 @@ async function runAudit() {
       ix.beforeDebt === ix.afterDebt ||
       ix?.forensicsStatus !== "Tamper Blocked" ||
       !ix?.rawHasArabic ||
-      !ix?.bilingualHasLatin ||
+      !ix?.bilingualHasLatencyAndDeploy ||
+      !ix?.rtlOrderOk ||
       !ix?.kashidaStretched ||
       !ix?.mdVisible
     ) {
@@ -708,6 +927,42 @@ async function runAudit() {
         `Interactive verification failed: sheet=${JSON.stringify(sheetInfo)} ix=${JSON.stringify(ix)}`,
       );
     }
+
+    // Capture zoomed PNG crops of Kashida (stretched), AmirFlow RTL, and CupelX Cinema
+    const captureZoomCrop = async (selector, outName) => {
+      const boxRes = await cdp.send("Runtime.evaluate", {
+        expression: `(() => {
+          const el = document.querySelector(${JSON.stringify(selector)});
+          if (!el) return null;
+          el.scrollIntoView({ behavior: "instant", block: "start" });
+          const r = el.getBoundingClientRect();
+          return {
+            x: Math.max(0, r.left + window.scrollX - 8),
+            y: Math.max(0, r.top + window.scrollY - 8),
+            width: r.width + 16,
+            height: r.height + 16,
+          };
+        })()`,
+        returnByValue: true,
+      });
+      await waitMs(80);
+      const box = boxRes.result?.value;
+      if (box) {
+        const shot = await cdp.send("Page.captureScreenshot", {
+          format: "png",
+          captureBeyondViewport: true,
+          clip: { ...box, scale: 2 },
+        });
+        fs.writeFileSync(
+          path.join(SCREENSHOT_DIR, outName),
+          Buffer.from(shot.data, "base64"),
+        );
+      }
+    };
+
+    await captureZoomCrop("#craft article:first-child", "zoom-kashida-stretched.png");
+    await captureZoomCrop("#work-amirflow", "zoom-amirflow-rtl.png");
+    await captureZoomCrop("#work-cupelx", "zoom-cupelx-cinema.png");
 
     if (runtimeErrors.length > 0) {
       throw new Error(`Console/page errors detected: ${runtimeErrors.join(" | ")}`);

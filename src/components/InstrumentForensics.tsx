@@ -32,8 +32,11 @@ export function InstrumentForensics({
       aria-labelledby="title-forensics"
       className="gallery-card flex flex-col justify-between rounded-[22px] p-3.5 sm:p-4"
     >
-      {/* Sculptural Optical Signature Prism Stage */}
-      <div className="relative flex min-h-[240px] w-full flex-col justify-between overflow-hidden rounded-[14px] border border-[var(--hw-border)] bg-[#0b0d11] p-4 text-[#f4f4f6]">
+      {/* Obsidian Optical Signature Prism Stage */}
+      <div
+        data-bento-stage="forensics"
+        className="relative flex min-h-[240px] w-full flex-col justify-between overflow-hidden rounded-[14px] border border-[var(--hw-border)] bg-[#0b0d11] p-4 text-[#f4f4f6]"
+      >
         <div className="flex items-center justify-between gap-2">
           <span
             data-testid="forensics-surface-status"
@@ -68,7 +71,7 @@ export function InstrumentForensics({
           </button>
         </div>
 
-        {/* Geometric Light-Path Refraction Sculpture */}
+        {/* Multi-Layered Glass Refraction Sculpture */}
         <svg
           viewBox="0 0 340 132"
           className="my-2 h-[126px] w-full overflow-visible"
@@ -87,57 +90,122 @@ export function InstrumentForensics({
               />
               <stop offset="100%" stopColor="rgba(11,13,17,0)" />
             </radialGradient>
+            <linearGradient id="prismGlassGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="rgba(255,255,255,0.14)" />
+              <stop offset="50%" stopColor="rgba(147,197,253,0.06)" />
+              <stop offset="100%" stopColor="rgba(11,13,17,0.72)" />
+            </linearGradient>
           </defs>
 
-          <circle cx="170" cy="66" r="56" fill="url(#prismGlow)" />
-
-          {/* Incoming Beam */}
+          {/* Subtle Optical Bench Reference Hairlines */}
+          <line x1="20" y1="22" x2="20" y2="110" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
+          <line x1="318" y1="22" x2="318" y2="110" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
           <line
             x1="20"
             y1="66"
-            x2="142"
+            x2="318"
+            y2="66"
+            stroke="rgba(255,255,255,0.06)"
+            strokeWidth="1"
+            strokeDasharray="2 4"
+          />
+
+          <circle cx="170" cy="66" r="56" fill="url(#prismGlow)" />
+
+          {/* Incoming Beam + Traveling Light Pulse */}
+          <line
+            x1="20"
+            y1="66"
+            x2="138"
             y2="66"
             stroke="#93c5fd"
-            strokeWidth="2.4"
+            strokeWidth="2.2"
             strokeLinecap="round"
+          />
+          <line
+            x1="20"
+            y1="66"
+            x2="138"
+            y2="66"
+            stroke="#e0f2fe"
+            strokeWidth="2.4"
+            strokeDasharray="16 58"
+            strokeLinecap="round"
+            className="optical-beam-pulse"
           />
           <circle cx="20" cy="66" r="3.5" fill="#93c5fd" />
 
           {/* Outgoing Beam(s) */}
           {blocked ? (
-            <g stroke="#f87171" strokeLinecap="round">
-              <line x1="196" y1="66" x2="294" y2="28" strokeWidth="2.2" strokeDasharray="5 4" />
-              <line x1="196" y1="66" x2="314" y2="66" strokeWidth="1.4" strokeOpacity="0.45" strokeDasharray="3 5" />
-              <line x1="196" y1="66" x2="288" y2="108" strokeWidth="2" strokeDasharray="5 4" />
-              <circle cx="294" cy="28" r="3" fill="#f87171" />
+            <g strokeLinecap="round">
+              <line x1="196" y1="66" x2="294" y2="26" stroke="#f87171" strokeWidth="2.2" strokeDasharray="5 4" />
+              <line
+                x1="196"
+                y1="66"
+                x2="294"
+                y2="26"
+                stroke="#fecaca"
+                strokeWidth="2"
+                strokeDasharray="12 50"
+                className="optical-beam-pulse"
+              />
+              <line x1="196" y1="66" x2="314" y2="66" stroke="#f87171" strokeWidth="1.3" strokeOpacity="0.4" strokeDasharray="3 5" />
+              <line x1="196" y1="66" x2="290" y2="108" stroke="#f87171" strokeWidth="2" strokeDasharray="5 4" />
+              <circle cx="294" cy="26" r="3" fill="#f87171" />
+              <circle cx="290" cy="108" r="2.5" fill="#f87171" fillOpacity="0.8" />
             </g>
           ) : (
-            <g>
+            <g strokeLinecap="round">
               <line
-                x1="198"
+                x1="202"
                 y1="66"
                 x2="318"
                 y2="66"
                 stroke="#34d399"
                 strokeWidth="2.6"
-                strokeLinecap="round"
               />
-              <circle cx="318" cy="66" r="4" fill="#34d399" />
+              <line
+                x1="202"
+                y1="66"
+                x2="318"
+                y2="66"
+                stroke="#d1fae5"
+                strokeWidth="2.6"
+                strokeDasharray="18 56"
+                className="optical-beam-pulse"
+              />
+              <circle cx="318" cy="66" r="6.5" fill="none" stroke="#34d399" strokeOpacity="0.35" strokeWidth="1.2" />
+              <circle cx="318" cy="66" r="3.8" fill="#34d399" />
             </g>
           )}
 
-          {/* Central Faceted Prism */}
+          {/* Multi-Plane Glass Refraction Prism */}
           <polygon
-            points="170,28 202,66 170,104 138,66"
-            fill="#141820"
-            stroke={blocked ? "#f87171" : "#6ee7b7"}
-            strokeWidth="1.8"
+            points={blocked ? "165,24 198,62 165,100 132,62" : "170,24 204,66 170,108 136,66"}
+            fill="rgba(255,255,255,0.03)"
+            stroke="rgba(255,255,255,0.16)"
+            strokeWidth="1"
           />
           <polygon
-            points="170,40 190,66 170,92 150,66"
+            points={blocked ? "175,30 206,68 175,104 143,68" : "170,30 200,66 170,102 140,66"}
+            fill="url(#prismGlassGrad)"
+            stroke={blocked ? "#f87171" : "#6ee7b7"}
+            strokeWidth="1.75"
+          />
+          <polygon
+            points="170,42 189,66 170,90 151,66"
             fill="none"
-            stroke="rgba(255,255,255,0.22)"
+            stroke="rgba(255,255,255,0.24)"
             strokeWidth="1"
+          />
+          <line
+            x1="152"
+            y1="52"
+            x2="170"
+            y2="32"
+            stroke="rgba(255,255,255,0.45)"
+            strokeWidth="1.2"
+            strokeLinecap="round"
           />
         </svg>
 
@@ -167,9 +235,9 @@ export function InstrumentForensics({
             playMechanicalTick("snap", soundEnabled);
             onOpenNotes();
           }}
-          className="spring-btn inline-flex min-h-[38px] shrink-0 items-center rounded-full bg-[var(--control-active-bg)] px-4 text-xs font-medium text-[var(--control-active-ink)]"
+          className="spring-btn inline-flex min-h-[36px] shrink-0 items-center rounded-full border border-[var(--border-hairline)] bg-transparent px-3.5 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
         >
-          Field Notes
+          Field notes
         </button>
       </div>
     </article>

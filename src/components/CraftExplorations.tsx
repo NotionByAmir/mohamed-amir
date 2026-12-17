@@ -1,11 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type FoleyKind, playMechanicalTick } from "../lib/audioFoley";
-import { buildZwjKashidaParts, measureArabicBaselineMetrics } from "../lib/kashida";
+import {
+  measureArabicStemMetrics,
+  renderKashidaCanvas,
+} from "../lib/kashida";
 import { useSpringNumber } from "../lib/motion";
 import { PRINCIPAL_PROFILE, SITE_URL } from "../lib/siteConfig";
 import { IconArrowUpRight, IconCodeFile, IconCopy } from "./Icons";
 
 interface CraftExplorationsProps {
+  theme: "light" | "dark";
   onOpenMarkdown: () => void;
   onCopyCurl: () => void;
 }
@@ -18,47 +22,64 @@ const FOLEY_PADS: readonly { kind: FoleyKind; label: string; tone: string }[] = 
 ];
 
 export function CraftExplorations({
+  theme,
   onOpenMarkdown,
   onCopyCurl,
 }: CraftExplorationsProps) {
-  const [gapTarget, setGapTarget] = useState(28);
-  const [hoveringBezier, setHoveringBezier] = useState(false);
+  const [stretchTarget, setStretchTarget] = useState(24);
+  const [draggingBezier, setDraggingBezier] = useState(false);
   const [activePad, setActivePad] = useState<FoleyKind | null>(null);
   const [curlCopied, setCurlCopied] = useState(false);
-  const [metrics, setMetrics] = useState(() => ({ baselineY: 22.8, strokeWidth: 2.5 }));
+  const [metrics, setMetrics] = useState(() => measureArabicStemMetrics());
   const scrubberRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  const animatedGap = useSpringNumber(gapTarget, { stiffness: 240, damping: 22 });
-  const parts = useMemo(() => buildZwjKashidaParts(), []);
+  const animatedStretch = useSpringNumber(stretchTarget, { stiffness: 240, damping: 22 });
 
   useEffect(() => {
     let alive = true;
-    const updateMetrics = () => {
+    const refreshMetrics = () => {
       if (!alive) return;
-      setMetrics(measureArabicBaselineMetrics());
+      setMetrics(measureArabicStemMetrics());
     };
-    updateMetrics();
-    if (typeof document !== "undefined" && document.fonts?.ready) {
-      void document.fonts.ready.then(updateMetrics);
+    refreshMetrics();
+    if (typeof document !== "undefined" && document.fonts) {
+      void document.fonts.load('600 42px "IBM Plex Sans Arabic"').then(refreshMetrics);
+      void document.fonts.ready.then(refreshMetrics);
     }
     return () => {
       alive = false;
     };
   }, []);
 
-  const updateGapFromPointer = (clientX: number) => {
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const draw = () => {
+      const inkColor = theme === "dark" ? "#f4f4f6" : "#121316";
+      const accentColor = theme === "dark" ? "#60a5fa" : "#2563eb";
+      renderKashidaCanvas(canvas, {
+        stretchPx: animatedStretch,
+        inkColor,
+        accentColor,
+        showHandles: draggingBezier,
+        metrics,
+      });
+    };
+    draw();
+
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(draw);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [animatedStretch, draggingBezier, metrics, theme]);
+
+  const updateStretchFromPointer = (clientX: number) => {
     const rect = scrubberRef.current?.getBoundingClientRect();
     if (!rect || rect.width <= 0) return;
-    // RTL reading direction: dragging left widens the calligraphic stretch naturally,
-    // and dragging right contracts or also responds intuitively by distance from center/edge.
     const ratio = Math.max(0, Math.min(1, (rect.right - clientX) / rect.width));
-    setGapTarget(Math.round(8 + ratio * 84));
+    setStretchTarget(Math.round(8 + ratio * 76));
   };
-
-  const w = Math.max(8, animatedGap);
-  const y = metrics.baselineY;
-  const bow = Math.min(4.2, (w - 8) * 0.045);
-  const strokePath = `M 0 ${y.toFixed(1)} C ${(w * 0.34).toFixed(1)} ${(y + bow).toFixed(1)}, ${(w * 0.66).toFixed(1)} ${(y + bow).toFixed(1)}, ${w.toFixed(1)} ${y.toFixed(1)}`;
 
   const handlePadTrigger = (kind: FoleyKind) => {
     playMechanicalTick(kind, true);
@@ -82,108 +103,59 @@ export function CraftExplorations({
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {/* Study 01: ZWJ Arabic Bezier Kashida Stretcher */}
+        {/* Study 01: Elastic Arabic Kashida (Unified HiDPI Canvas) */}
         <article className="gallery-card flex flex-col justify-between rounded-[20px] p-4">
           <div
             ref={scrubberRef}
             role="slider"
             tabIndex={0}
             data-testid="kashida-scrubber"
-            aria-label="Stretch Arabic Bezier kashida"
+            aria-label="Stretch Arabic calligraphy baseline"
             aria-valuemin={8}
-            aria-valuemax={92}
-            aria-valuenow={Math.round(gapTarget)}
-            onMouseEnter={() => setHoveringBezier(true)}
-            onMouseLeave={() => setHoveringBezier(false)}
+            aria-valuemax={84}
+            aria-valuenow={Math.round(stretchTarget)}
             onPointerDown={(e) => {
-              setHoveringBezier(true);
+              setDraggingBezier(true);
               playMechanicalTick("detent", false);
-              updateGapFromPointer(e.clientX);
+              updateStretchFromPointer(e.clientX);
             }}
             onPointerMove={(e) => {
               if (e.buttons === 1) {
-                updateGapFromPointer(e.clientX);
+                updateStretchFromPointer(e.clientX);
               }
             }}
-            onPointerUp={() => setHoveringBezier(false)}
+            onPointerUp={() => setDraggingBezier(false)}
+            onPointerLeave={() => setDraggingBezier(false)}
             onKeyDown={(e) => {
               if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
                 e.preventDefault();
-                setGapTarget((g) => Math.min(92, g + 12));
+                setStretchTarget((g) => Math.min(84, g + 14));
               } else if (e.key === "ArrowRight" || e.key === "ArrowDown") {
                 e.preventDefault();
-                setGapTarget((g) => Math.max(8, g - 12));
+                setStretchTarget((g) => Math.max(8, g - 14));
               }
             }}
             className="flex min-h-[144px] cursor-ew-resize flex-col items-center justify-center rounded-[13px] border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 py-4 select-none touch-pan-y"
           >
-            <div
-              dir="rtl"
-              lang="ar"
-              data-testid="kashida-word"
-              className="font-arabic inline-flex items-baseline text-[34px] font-semibold leading-none text-[var(--ink-primary)]"
-            >
-              <span>{parts.rightSegment}</span>
-              <svg
-                width={w}
-                height={34}
-                viewBox={`0 0 ${w.toFixed(1)} 34`}
-                className="mx-[-2px] shrink-0 self-center overflow-visible"
-                aria-hidden="true"
-              >
-                <path
-                  d={strokePath}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={metrics.strokeWidth}
-                  strokeLinecap="round"
-                />
-                {hoveringBezier ? (
-                  <g className="text-[var(--accent-primary)]">
-                    <line
-                      x1="0"
-                      y1={y}
-                      x2={(w * 0.34).toFixed(1)}
-                      y2={(y + bow + 4).toFixed(1)}
-                      stroke="currentColor"
-                      strokeWidth="1"
-                      strokeOpacity="0.6"
-                    />
-                    <line
-                      x1={w.toFixed(1)}
-                      y1={y}
-                      x2={(w * 0.66).toFixed(1)}
-                      y2={(y + bow + 4).toFixed(1)}
-                      stroke="currentColor"
-                      strokeWidth="1"
-                      strokeOpacity="0.6"
-                    />
-                    <circle cx="0" cy={y} r="2.2" fill="currentColor" />
-                    <circle cx={w} cy={y} r="2.2" fill="currentColor" />
-                  </g>
-                ) : null}
-              </svg>
-              <span>{parts.leftSegment}</span>
-              <bdi
-                dir="ltr"
-                data-numeric-readout="true"
-                className="ms-2.5 font-mono text-xs font-medium text-[var(--ink-secondary)] tabular-nums"
-              >
-                {parts.year}
-              </bdi>
-            </div>
+            <canvas
+              ref={canvasRef}
+              data-testid="kashida-canvas"
+              role="img"
+              aria-label="Arabic word بيان with elastic calligraphic baseline stretch"
+              className="block h-[76px] w-full"
+            />
 
-            <div className="mt-3 font-mono text-[11px] text-[var(--ink-secondary)]">
+            <div className="mt-2 font-mono text-[11px] text-[var(--ink-secondary)]">
               Drag or arrow to stretch
             </div>
           </div>
 
           <div className="mt-3.5 px-0.5">
             <h3 className="m-0 text-sm font-semibold text-[var(--ink-primary)]">
-              ZWJ Arabic Kashida
+              Elastic Arabic Kashida
             </h3>
             <p className="mt-1 mb-0 text-xs text-[var(--ink-secondary)]">
-              Zero-width joiner shaping with a canvas-measured Bezier stroke.
+              Calligraphic baseline stretch measured straight from the typeface stem.
             </p>
           </div>
         </article>
@@ -280,7 +252,7 @@ export function CraftExplorations({
               Agent Markdown
             </h3>
             <p className="mt-1 mb-0 text-xs text-[var(--ink-secondary)]">
-              Edge content negotiation serving {SITE_URL.replace(/^https?:\/\//, "")}.
+              Edge content negotiation serving Markdown on Accept: text/markdown.
             </p>
           </div>
         </article>

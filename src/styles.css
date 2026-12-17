@@ -308,6 +308,19 @@ body {
   animation: sheetSlideIn 240ms var(--spring-ease) both;
 }
 
+@keyframes opticalPulseDash {
+  from {
+    stroke-dashoffset: 74;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.optical-beam-pulse {
+  animation: opticalPulseDash 1.6s linear infinite;
+}
+
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
@@ -325,7 +338,8 @@ input:focus-visible,
   .spring-btn:hover,
   .spring-btn:active,
   .gallery-card,
-  .sheet-panel-enter {
+  .sheet-panel-enter,
+  .optical-beam-pulse {
     transition: none;
     animation: none;
     transform: none;

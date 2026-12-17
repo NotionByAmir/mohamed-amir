@@ -5,11 +5,13 @@ import { IconMic } from "./Icons";
 
 interface InstrumentAmirFlowProps {
   soundEnabled: boolean;
+  theme: "light" | "dark";
   onOpenNotes: () => void;
 }
 
 export function InstrumentAmirFlow({
   soundEnabled,
+  theme,
   onOpenNotes,
 }: InstrumentAmirFlowProps) {
   const [morphed, setMorphed] = useState(true);
@@ -32,6 +34,7 @@ export function InstrumentAmirFlow({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const aligned = evaluateAmirFlowStep("gate", morphed ? 2 : 0, "edit_04");
+  const isLight = theme === "light";
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -50,7 +53,13 @@ export function InstrumentAmirFlow({
       const h = canvas.height;
       ctx.clearRect(0, 0, w, h);
 
-      ctx.strokeStyle = morphed ? "#6ee7b7" : "#93c5fd";
+      ctx.strokeStyle = morphed
+        ? isLight
+          ? "#047857"
+          : "#6ee7b7"
+        : isLight
+          ? "#1d4ed8"
+          : "#93c5fd";
       ctx.lineWidth = 2;
       ctx.lineCap = "round";
       ctx.beginPath();
@@ -79,7 +88,7 @@ export function InstrumentAmirFlow({
     return () => {
       if (raf) window.cancelAnimationFrame(raf);
     };
-  }, [morphed]);
+  }, [isLight, morphed]);
 
   const toggleMorph = () => {
     playMechanicalTick("harmonic", soundEnabled);
@@ -92,21 +101,37 @@ export function InstrumentAmirFlow({
       aria-labelledby="title-amirflow"
       className="gallery-card flex flex-col justify-between rounded-[22px] p-3.5 sm:p-4"
     >
-      {/* Frosted Radial Desktop Stage */}
+      {/* Checkerboard Frosted-Stone / Drafting-Glass Stage */}
       <div
-        className="relative flex min-h-[240px] w-full flex-col justify-between overflow-hidden rounded-[14px] border border-[var(--hw-border)] bg-[#0c0e13] p-5 text-[#f4f4f6]"
+        data-bento-stage="amirflow"
+        className={`relative flex min-h-[240px] w-full flex-col justify-between overflow-hidden rounded-[14px] border p-5 ${
+          isLight
+            ? "border-[var(--border-hairline)] bg-[#efeee9] text-[#121316]"
+            : "border-white/12 bg-[#13161e] text-[#f4f4f6]"
+        }`}
         style={{
-          backgroundImage:
-            "radial-gradient(circle at 24% 22%, rgba(96, 165, 250, 0.2), transparent 54%), radial-gradient(circle at 78% 78%, rgba(52, 211, 153, 0.14), transparent 55%)",
+          backgroundImage: isLight
+            ? "radial-gradient(circle at 22% 20%, rgba(37, 99, 235, 0.10), transparent 54%), radial-gradient(circle at 80% 80%, rgba(4, 120, 87, 0.09), transparent 55%)"
+            : "radial-gradient(circle at 24% 22%, rgba(96, 165, 250, 0.18), transparent 54%), radial-gradient(circle at 78% 78%, rgba(52, 211, 153, 0.14), transparent 55%)",
         }}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-[11px] text-[#b4bac6]">Drag or tap capsule</span>
+          <span
+            className={`font-mono text-[11px] ${
+              isLight ? "text-[#4b505a]" : "text-[#b4bac6]"
+            }`}
+          >
+            Drag or tap capsule
+          </span>
           <button
             type="button"
             data-testid="amirflow-morph-btn"
             onClick={toggleMorph}
-            className="spring-btn inline-flex min-h-[32px] items-center rounded-full border border-white/18 bg-white/10 px-3 font-mono text-[11px] font-medium text-[#f4f4f6] backdrop-blur-md hover:border-white/35"
+            className={`spring-btn inline-flex min-h-[32px] items-center rounded-full border px-3 font-mono text-[11px] font-medium backdrop-blur-md ${
+              isLight
+                ? "border-[#cfcdc4] bg-white/80 text-[#121316] hover:border-[#9ca0aa]"
+                : "border-white/18 bg-white/10 text-[#f4f4f6] hover:border-white/35"
+            }`}
           >
             {morphed ? "Bilingual Output" : "Raw Speech"}
           </button>
@@ -166,9 +191,17 @@ export function InstrumentAmirFlow({
             style={{
               transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
             }}
-            className="inline-flex cursor-grab items-center gap-3 rounded-full border border-white/22 bg-[#161a23]/85 px-4 py-2.5 text-[#f4f4f6] shadow-[0_14px_34px_-10px_rgba(0,0,0,0.75)] backdrop-blur-md active:cursor-grabbing"
+            className={`inline-flex cursor-grab items-center gap-3 rounded-full border px-4 py-2.5 backdrop-blur-md active:cursor-grabbing ${
+              isLight
+                ? "border-[#d4d2cb] bg-white/90 text-[#121316] shadow-[0_12px_28px_-12px_rgba(18,19,22,0.22)]"
+                : "border-white/22 bg-[#161a23]/85 text-[#f4f4f6] shadow-[0_14px_34px_-10px_rgba(0,0,0,0.75)]"
+            }`}
           >
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/12 text-[#6ee7b7]">
+            <span
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-full ${
+                isLight ? "bg-[#ecfdf5] text-[#047857]" : "bg-white/12 text-[#6ee7b7]"
+              }`}
+            >
               <IconMic className="h-3.5 w-3.5" />
             </span>
             <canvas
@@ -178,24 +211,48 @@ export function InstrumentAmirFlow({
               aria-hidden="true"
               className="h-[24px] w-[118px]"
             />
-            <span className="font-mono text-[11px] text-[#d1d5db]">16 kHz</span>
+            <span
+              className={`font-mono text-[11px] ${
+                isLight ? "text-[#4b505a]" : "text-[#d1d5db]"
+              }`}
+            >
+              16 kHz
+            </span>
           </button>
         </div>
 
-        {/* Live Bilingual Script Morph */}
+        {/* Live Bilingual RTL Script Morph */}
         <div
           dir="rtl"
           lang="ar"
           data-testid="amirflow-script"
-          className="rounded-[10px] border border-white/12 bg-black/35 px-4 py-2.5 text-center text-base font-medium text-[#f4f4f6]"
+          className={`rounded-[10px] border px-4 py-2.5 text-center text-base font-medium ${
+            isLight
+              ? "border-[#dcdad3] bg-white/85 text-[#121316]"
+              : "border-white/12 bg-black/35 text-[#f4f4f6]"
+          }`}
         >
           {morphed ? (
-            <span>
-              {aligned.arabicLead} <bdi dir="ltr">{aligned.latinTerm1}</bdi> {aligned.arabicMid}{" "}
-              <bdi dir="ltr">{aligned.latinTerm2}</bdi>
+            <span className="inline-block">
+              <span data-testid="amirflow-arabic-open">{aligned.arabicLead}</span>{" "}
+              <bdi
+                dir="ltr"
+                data-testid="amirflow-bdi-1"
+                className="font-mono text-[0.92em] font-medium"
+              >
+                {aligned.latinTerm1}
+              </bdi>{" "}
+              <span>{aligned.arabicMid}</span>{" "}
+              <bdi
+                dir="ltr"
+                data-testid="amirflow-bdi-2"
+                className="font-mono text-[0.92em] font-medium"
+              >
+                {aligned.latinTerm2}
+              </bdi>
             </span>
           ) : (
-            <span>عندي كوتا في ويسبر فلو</span>
+            <span>{aligned.arabicLead}</span>
           )}
         </div>
       </div>
@@ -220,9 +277,9 @@ export function InstrumentAmirFlow({
             playMechanicalTick("snap", soundEnabled);
             onOpenNotes();
           }}
-          className="spring-btn inline-flex min-h-[38px] shrink-0 items-center rounded-full bg-[var(--control-active-bg)] px-4 text-xs font-medium text-[var(--control-active-ink)]"
+          className="spring-btn inline-flex min-h-[36px] shrink-0 items-center rounded-full border border-[var(--border-hairline)] bg-transparent px-3.5 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
         >
-          Field Notes
+          Field notes
         </button>
       </div>
     </article>

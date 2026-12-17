@@ -12,7 +12,7 @@ import {
   evaluateForensicsProbe,
   runMansoubSimulation,
 } from "../src/lib/instruments";
-import { buildZwjKashidaParts } from "../src/lib/kashida";
+import { buildKashidaWordParts } from "../src/lib/kashida";
 import {
   estimateMarkdownTokens,
   renderPortfolioMarkdown,
@@ -72,6 +72,10 @@ const PURGED_PATTERNS: readonly { label: string; regex: RegExp }[] = [
   { label: "Resume", regex: /(?<!\.)\bResume\b/i },
   { label: "#C94B35", regex: /#C94B35/i },
   { label: "#F3F0E8", regex: /#F3F0E8/i },
+  { label: "Wispr", regex: /Wispr/i },
+  { label: "ويسبر", regex: /ويسبر/ },
+  { label: "quota", regex: /\bquota\b/i },
+  { label: "كوتا", regex: /كوتا/ },
 ];
 
 function walkFiles(dir: string, exts: string[]): string[] {
@@ -179,9 +183,10 @@ describe("Instrument 04: AmirFlow code-switch & Windows 11 UIA guard", () => {
     const pwd = evaluateAmirFlowStep("gate", 2, "pwd_01");
     const naivePwd = evaluateAmirFlowStep("naive", 2, "pwd_01");
 
-    expect(s2.arabicLead).toBe("عندي");
-    expect(s2.latinTerm1).toBe("quota");
-    expect(s2.latinTerm2).toBe("Wispr Flow");
+    expect(s2.arabicLead).toBe("راجع ال");
+    expect(s2.latinTerm1).toBe("latency");
+    expect(s2.arabicMid).toBe("قبل ال");
+    expect(s2.latinTerm2).toBe("deploy");
     expect(s2.uiaAction).toBe("PASTE_TEXT");
     expect(pwd.uiaAction).toBe("REFUSED_PASSWORD_FIELD");
     expect(naivePwd.uiaAction).toBe("UNSAFE_WRITE");
@@ -338,17 +343,35 @@ describe("Content hygiene, personal identity lock, manifests, and bundle constra
     expect(totalGz).toBeLessThan(153600);
   });
 
-  it("enforces media-src CSP, Cloudflare static route exclusions, self-hosted Fraunces, 60fps cinema assets, ZWJ kashida, and watchmaker foley", () => {
+  it("enforces media-src CSP, Cloudflare static route exclusions, portrait favicons, self-hosted Fraunces, 60fps cinema assets, elastic kashida, and watchmaker foley", () => {
     const headersTxt = fs.readFileSync(path.join(ROOT, "public/_headers"), "utf8");
     const secHeadersTs = fs.readFileSync(path.join(ROOT, "functions/_security-headers.ts"), "utf8");
     const routesJson = JSON.parse(
       fs.readFileSync(path.join(ROOT, "public/_routes.json"), "utf8"),
     ) as { exclude?: string[] };
+    const indexHtml = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 
     expect(headersTxt).toContain("media-src 'self'");
     expect(secHeadersTs).toContain("media-src 'self'");
     expect(routesJson.exclude).toContain("/media/*");
     expect(routesJson.exclude).toContain("/fonts/*");
+    expect(routesJson.exclude).toContain("/favicon*");
+    expect(routesJson.exclude).toContain("/apple-touch-icon*");
+
+    for (const fav of [
+      "favicon.ico",
+      "favicon-64.png",
+      "apple-touch-icon.png",
+      "favicon.svg",
+    ]) {
+      const fp = path.join(ROOT, "public", fav);
+      expect(fs.existsSync(fp), `missing favicon ${fav}`).toBe(true);
+      expect(fs.statSync(fp).size).toBeGreaterThan(200);
+      expect(indexHtml).toContain(`/${fav}?v=20261217c`);
+    }
+    const favSvg = fs.readFileSync(path.join(ROOT, "public/favicon.svg"), "utf8");
+    expect(favSvg).not.toContain("M16");
+    expect(favSvg).not.toContain("<text");
 
     for (const fontFile of [
       "cupelx-fraunces-italic-latin.woff2",
@@ -366,7 +389,8 @@ describe("Content hygiene, personal identity lock, manifests, and bundle constra
     expect(fs.existsSync(posterPath)).toBe(true);
     expect(fs.statSync(videoPath).size).toBeLessThanOrEqual(1_677_721);
 
-    const kashida = buildZwjKashidaParts();
+    const kashida = buildKashidaWordParts();
+    expect(kashida.word).toBe("بيان");
     expect(kashida.rightSegment).toContain("\u200D");
     expect(kashida.leftSegment).toContain("\u200D");
     expect(kashida.rightSegment).not.toContain("\u0640");

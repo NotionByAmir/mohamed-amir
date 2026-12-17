@@ -15,6 +15,8 @@ interface InstrumentMansoubProps {
   onOpenNotes: () => void;
 }
 
+const FISCAL_YEARS = ["FY26", "FY27", "FY28", "FY29", "FY30"] as const;
+
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
@@ -57,7 +59,7 @@ export function InstrumentMansoub({
     setStress(ratio);
   };
 
-  // Map FY26..FY30 into SVG coordinates (50..96% range)
+  // Map FY26..FY30 into SVG coordinates (54..94% range)
   const w = 360;
   const h = 190;
   const padX = 24;
@@ -80,11 +82,52 @@ export function InstrumentMansoub({
     return `${acc} C ${cx} ${prev.y.toFixed(1)}, ${cx} ${pt.y.toFixed(1)}, ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`;
   }, "");
   const areaD = `${pathD} L ${points[points.length - 1]!.x.toFixed(1)} ${h - padBottom} L ${points[0]!.x.toFixed(1)} ${h - padBottom} Z`;
+  const thresholdBandD = `${pathD} L ${points[points.length - 1]!.x.toFixed(1)} ${ceilingY.toFixed(1)} L ${points[0]!.x.toFixed(1)} ${ceilingY.toFixed(1)} Z`;
 
+  // Magnetic pointer node interpolating continuously along the curve for the current stress ratio
+  const segFloat = Math.max(0, Math.min(4, stress * 4));
+  const segIdx = Math.min(3, Math.floor(segFloat));
+  const segT = segFloat - segIdx;
+  const p0 = points[segIdx] ?? { x: padX, y: ceilingY };
+  const p1 = points[segIdx + 1] ?? p0;
+  // Evaluate the matching cubic Bezier (C cx p0.y, cx p1.y, p1.x p1.y) at parameter segT
+  const u = 1 - segT;
+  const cx = (p0.x + p1.x) / 2;
+  const magneticX =
+    u * u * u * p0.x +
+    3 * u * u * segT * cx +
+    3 * u * segT * segT * cx +
+    segT * segT * segT * p1.x;
+  const magneticY =
+    u * u * u * p0.y +
+    3 * u * u * segT * p0.y +
+    3 * u * segT * segT * p1.y +
+    segT * segT * segT * p1.y;
+
+  const isLight = theme === "light";
   const breach = sim.exceedsCeiling;
   const marginPct = Number((sim.debtCeilingPct - sim.fy30DebtPct).toFixed(1));
-  const strokeColor = breach ? "#f87171" : theme === "dark" ? "#60a5fa" : "#38bdf8";
-  const fillStop = breach ? "rgba(248, 113, 113, 0.24)" : "rgba(56, 189, 248, 0.22)";
+  const strokeColor = breach
+    ? isLight
+      ? "#b91c1c"
+      : "#f87171"
+    : isLight
+      ? "#1d4ed8"
+      : "#60a5fa";
+  const fillStop = breach
+    ? isLight
+      ? "rgba(185, 28, 28, 0.16)"
+      : "rgba(248, 113, 113, 0.24)"
+    : isLight
+      ? "rgba(29, 78, 216, 0.15)"
+      : "rgba(56, 189, 248, 0.22)";
+  const thresholdFill = breach
+    ? isLight
+      ? "rgba(185, 28, 28, 0.14)"
+      : "rgba(248, 113, 113, 0.18)"
+    : isLight
+      ? "rgba(4, 120, 87, 0.10)"
+      : "rgba(52, 211, 153, 0.14)";
 
   return (
     <article
@@ -92,11 +135,12 @@ export function InstrumentMansoub({
       aria-labelledby="title-mansoub"
       className="gallery-card flex flex-col justify-between rounded-[22px] p-3.5 sm:p-4"
     >
-      {/* Interactive Luminous Horizon Stage */}
+      {/* Checkerboard Architectural Frosted-Stone / Drafting-Glass Stage */}
       <div
         ref={trackRef}
         role="slider"
         tabIndex={0}
+        data-bento-stage="mansoub"
         aria-label="Glide across fiscal stress scenarios"
         aria-valuemin={0}
         aria-valuemax={100}
@@ -121,27 +165,51 @@ export function InstrumentMansoub({
             setStress((s) => Math.min(1, Number((s + 0.12).toFixed(2))));
           }
         }}
-        className="relative flex aspect-[4/3] w-full cursor-ew-resize flex-col justify-between overflow-hidden rounded-[14px] border border-[var(--hw-border)] bg-[#0b0d11] p-4 text-[#f4f4f6] select-none touch-pan-y md:aspect-auto md:min-h-[250px] md:flex-1"
+        className={`relative flex aspect-[4/3] w-full cursor-ew-resize flex-col justify-between overflow-hidden rounded-[14px] border p-4 select-none touch-pan-y md:aspect-auto md:min-h-[250px] md:flex-1 ${
+          isLight
+            ? "border-[var(--border-hairline)] bg-[#f1f0ec] text-[#121316]"
+            : "border-white/12 bg-[#14171d] text-[#f4f4f6]"
+        }`}
       >
         {/* 3 Clean Floating Numbers Only */}
         <div className="relative z-10 flex items-start justify-between gap-2">
           <div>
-            <div className="font-mono text-[11px] text-[#b4bac6]">FY30 Debt</div>
+            <div
+              className={`font-mono text-[11px] ${
+                isLight ? "text-[#4b505a]" : "text-[#a5abb8]"
+              }`}
+            >
+              FY30 Debt
+            </div>
             <div
               data-testid="mansoub-fy30-debt"
               data-numeric-readout="true"
-              className="mt-0.5 text-2xl font-semibold tracking-[-0.02em] text-[#f4f4f6] tabular-nums"
+              className={`mt-0.5 text-2xl font-semibold tracking-[-0.02em] tabular-nums ${
+                isLight ? "text-[#121316]" : "text-[#f4f4f6]"
+              }`}
             >
               {sim.fy30DebtPct.toFixed(1)}%
             </div>
           </div>
 
           <div className="text-right">
-            <div className="font-mono text-[11px] text-[#b4bac6]">Ceiling 69.5%</div>
+            <div
+              className={`font-mono text-[11px] ${
+                isLight ? "text-[#4b505a]" : "text-[#a5abb8]"
+              }`}
+            >
+              Ceiling 69.5%
+            </div>
             <div
               data-numeric-readout="true"
               className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${
-                breach ? "text-[#fca5a5]" : "text-[#6ee7b7]"
+                breach
+                  ? isLight
+                    ? "text-[#b91c1c]"
+                    : "text-[#fca5a5]"
+                  : isLight
+                    ? "text-[#065f46]"
+                    : "text-[#6ee7b7]"
               }`}
             >
               {marginPct >= 0 ? `+${marginPct.toFixed(1)}%` : `${marginPct.toFixed(1)}%`}
@@ -157,16 +225,50 @@ export function InstrumentMansoub({
           <defs>
             <linearGradient id="mansoubWash" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={fillStop} />
-              <stop offset="100%" stopColor="rgba(11,13,17,0)" />
+              <stop
+                offset="100%"
+                stopColor={isLight ? "rgba(241,240,236,0)" : "rgba(20,23,29,0)"}
+              />
             </linearGradient>
           </defs>
+
+          {/* FY26..FY30 Architectural Grid Hairlines */}
+          {FISCAL_YEARS.map((fy, idx) => {
+            const gx = xFor(idx);
+            return (
+              <g key={fy}>
+                <line
+                  x1={gx}
+                  y1={padTop - 8}
+                  x2={gx}
+                  y2={h - padBottom}
+                  stroke={isLight ? "#121316" : "#f4f4f6"}
+                  strokeOpacity={isLight ? 0.08 : 0.09}
+                  strokeWidth="1"
+                />
+                <text
+                  x={gx}
+                  y={h - 8}
+                  textAnchor="middle"
+                  fill={isLight ? "#525660" : "#9ea5b3"}
+                  fontSize="9.5"
+                  fontFamily="JetBrains Mono, monospace"
+                >
+                  {fy}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Soft Threshold Headroom / Breach Band */}
+          <path d={thresholdBandD} fill={thresholdFill} />
 
           <line
             x1={padX}
             y1={ceilingY}
             x2={w - padX}
             y2={ceilingY}
-            stroke="rgba(244,244,246,0.34)"
+            stroke={isLight ? "rgba(18,19,22,0.34)" : "rgba(244,244,246,0.34)"}
             strokeWidth="1.25"
             strokeDasharray="4 4"
           />
@@ -180,21 +282,55 @@ export function InstrumentMansoub({
             strokeLinecap="round"
           />
 
+          {/* Magnetic Pointer Guide & Node */}
+          <line
+            x1={magneticX}
+            y1={padTop - 4}
+            x2={magneticX}
+            y2={h - padBottom}
+            stroke={strokeColor}
+            strokeOpacity="0.28"
+            strokeWidth="1"
+            strokeDasharray="2 3"
+          />
+          <circle
+            cx={magneticX}
+            cy={magneticY}
+            r="7"
+            fill={strokeColor}
+            fillOpacity="0.18"
+          />
+          <circle
+            cx={magneticX}
+            cy={magneticY}
+            r="4"
+            fill={strokeColor}
+            stroke={isLight ? "#f1f0ec" : "#14171d"}
+            strokeWidth="1.75"
+          />
+
           {points[points.length - 1] ? (
             <circle
               cx={points[points.length - 1]!.x}
               cy={points[points.length - 1]!.y}
-              r="4.5"
+              r="3.5"
               fill={strokeColor}
-              stroke="#0b0d11"
-              strokeWidth="2"
+              stroke={isLight ? "#f1f0ec" : "#14171d"}
+              strokeWidth="1.5"
             />
           ) : null}
         </svg>
 
-        <div className="relative z-10 flex items-center justify-between font-mono text-[11px] text-[#b4bac6]">
+        <div
+          className={`relative z-10 flex items-center justify-between font-mono text-[11px] ${
+            isLight ? "text-[#4b505a]" : "text-[#a5abb8]"
+          }`}
+        >
           <span>Glide horizon</span>
-          <span data-numeric-readout="true" className="tabular-nums text-[#e5e7eb]">
+          <span
+            data-numeric-readout="true"
+            className={`tabular-nums ${isLight ? "text-[#121316]" : "text-[#e5e7eb]"}`}
+          >
             {Math.round(stress * 100)}% stress
           </span>
         </div>
@@ -219,7 +355,7 @@ export function InstrumentMansoub({
             href={PRINCIPAL_PROFILE.mansoubLiveUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="spring-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3.5 text-xs font-medium text-[var(--ink-primary)] no-underline hover:border-[var(--border-strong)]"
+            className="spring-btn inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3.5 text-xs font-medium text-[var(--ink-primary)] no-underline hover:border-[var(--border-strong)]"
           >
             <span>Simulator</span>
             <IconArrowUpRight className="h-3.5 w-3.5" />
@@ -230,9 +366,9 @@ export function InstrumentMansoub({
               playMechanicalTick("snap", soundEnabled);
               onOpenNotes();
             }}
-            className="spring-btn inline-flex min-h-[38px] items-center rounded-full bg-[var(--control-active-bg)] px-4 text-xs font-medium text-[var(--control-active-ink)]"
+            className="spring-btn inline-flex min-h-[36px] items-center rounded-full border border-[var(--border-hairline)] bg-transparent px-3.5 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
           >
-            Field Notes
+            Field notes
           </button>
         </div>
       </div>

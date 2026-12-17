@@ -53,7 +53,10 @@ export function InstrumentCupelX({ soundEnabled, onOpenNotes }: InstrumentCupelX
       className="gallery-card flex flex-col justify-between rounded-[22px] p-3.5 sm:p-4"
     >
       {/* Obsidian Cinema Stage */}
-      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[14px] border border-[var(--hw-border)] bg-[#08090c]">
+      <div
+        data-bento-stage="cupelx"
+        className="relative aspect-[16/10] w-full overflow-hidden rounded-[14px] border border-[var(--hw-border)] bg-[#08090c]"
+      >
         <video
           ref={videoRef}
           src="/media/cupelx-cinema-loop.mp4"
@@ -118,9 +121,9 @@ export function InstrumentCupelX({ soundEnabled, onOpenNotes }: InstrumentCupelX
               playMechanicalTick("snap", soundEnabled);
               onOpenNotes();
             }}
-            className="spring-btn inline-flex min-h-[38px] items-center rounded-full bg-[var(--control-active-bg)] px-4 text-xs font-medium text-[var(--control-active-ink)]"
+            className="spring-btn inline-flex min-h-[36px] items-center rounded-full border border-[var(--border-hairline)] bg-transparent px-3.5 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
           >
-            Field Notes
+            Field notes
           </button>
         </div>
       </div>

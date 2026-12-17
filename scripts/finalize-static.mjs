@@ -113,6 +113,10 @@ if (!fs.existsSync(DIST_DIR)) {
 }
 
 assertNonEmptyFile(path.join(DIST_DIR, "index.html"));
+assertNonEmptyFile(path.join(DIST_DIR, "favicon.ico"));
+assertNonEmptyFile(path.join(DIST_DIR, "favicon-64.png"));
+assertNonEmptyFile(path.join(DIST_DIR, "apple-touch-icon.png"));
+assertNonEmptyFile(path.join(DIST_DIR, "favicon.svg"));
 assertNonEmptyFile(path.join(DIST_DIR, "media/cupelx-cinema-loop.mp4"));
 assertNonEmptyFile(path.join(DIST_DIR, "media/cupelx-cinema-poster.webp"));
 assertNonEmptyFile(path.join(DIST_DIR, "fonts/cupelx-fraunces-italic-latin.woff2"));

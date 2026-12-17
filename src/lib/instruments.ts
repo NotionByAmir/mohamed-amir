@@ -793,11 +793,11 @@ export function evaluateAmirFlowStep(
       stage,
       targetRef,
       stageLabel: "Unaligned Raw Transliteration",
-      arabicLead: "عندي كوتا في ويسبر فلو",
+      arabicLead: "راجع الليتنسي قبل الديبلوي",
       latinTerm1: "",
       arabicMid: "",
       latinTerm2: "",
-      spansSummary: "No 10 ms forced alignment; Latin product names collapsed into Arabic phonetics.",
+      spansSummary: "No 10 ms forced alignment; Latin engineering terms collapsed into Arabic phonetics.",
       uiaAction: isPassword ? "UNSAFE_WRITE" : "PASTE_TEXT",
       uiaNote: isPassword
         ? "UNSAFE: Blind clipboard Ctrl+V fired into focused password input (@ref:pwd_01)."
@@ -809,7 +809,7 @@ export function evaluateAmirFlowStep(
     stage === 0
       ? {
           stageLabel: "Stage 0: Raw Acoustic Capture (16 kHz PCM)",
-          arabicLead: "عندي كوتا في ويسبر فلو",
+          arabicLead: "راجع الليتنسي قبل الديبلوي",
           latinTerm1: "",
           arabicMid: "",
           latinTerm2: "",
@@ -818,18 +818,18 @@ export function evaluateAmirFlowStep(
       : stage === 1
         ? {
             stageLabel: "Stage 1: 10 ms Cohere Forced Alignment",
-            arabicLead: "عندي",
-            latinTerm1: "[0.42s..0.81s] quota",
-            arabicMid: "في",
-            latinTerm2: "[1.05s..1.74s] Wispr Flow",
+            arabicLead: "راجع ال",
+            latinTerm1: "[0.38s..0.84s] latency",
+            arabicMid: "قبل ال",
+            latinTerm2: "[1.12s..1.66s] deploy",
             spansSummary: "2 foreign spans pinned on 10 ms acoustic lattice without cloud latency.",
           }
         : {
             stageLabel: "Stage 2: Restored BiDi Code-Switch Output",
-            arabicLead: "عندي",
-            latinTerm1: "quota",
-            arabicMid: "في",
-            latinTerm2: "Wispr Flow",
+            arabicLead: "راجع ال",
+            latinTerm1: "latency",
+            arabicMid: "قبل ال",
+            latinTerm2: "deploy",
             spansSummary: "Deterministic BiDi restore preserving exact Latin casing and RTL flow.",
           };
 

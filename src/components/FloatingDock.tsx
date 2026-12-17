@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { playMechanicalTick } from "../lib/audioFoley";
 import {
   IconCodeFile,
@@ -14,6 +14,7 @@ interface FloatingDockProps {
   viewMode: "human" | "markdown";
   soundEnabled: boolean;
   activeSection: string;
+  hidden?: boolean;
   onToggleTheme: () => void;
   onToggleViewMode: () => void;
   onToggleSound: () => void;
@@ -33,6 +34,7 @@ export function FloatingDock({
   viewMode,
   soundEnabled,
   activeSection,
+  hidden = false,
   onToggleTheme,
   onToggleViewMode,
   onToggleSound,
@@ -40,6 +42,17 @@ export function FloatingDock({
   onJumpSection,
 }: FloatingDockProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el) return;
+    if (hidden) {
+      el.setAttribute("inert", "");
+    } else {
+      el.removeAttribute("inert");
+    }
+  }, [hidden]);
 
   const scaleForIdx = (idx: number) => {
     if (hoveredIdx === null) return "scale(1)";
@@ -51,9 +64,14 @@ export function FloatingDock({
 
   return (
     <nav
+      ref={navRef}
+      data-testid="floating-dock"
       aria-label="Gallery quick dock"
+      aria-hidden={hidden}
       onMouseLeave={() => setHoveredIdx(null)}
-      className="fixed bottom-3 left-1/2 z-40 max-w-[calc(100vw-16px)] -translate-x-1/2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 p-1.5 shadow-lg backdrop-blur-md"
+      className={`fixed bottom-3 left-1/2 z-40 max-w-[calc(100vw-16px)] -translate-x-1/2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 p-1.5 shadow-lg backdrop-blur-md transition-[opacity,transform] duration-200 ease-[var(--spring-ease)] ${
+        hidden ? "pointer-events-none translate-y-3 opacity-0" : "pointer-events-auto translate-y-0 opacity-100"
+      }`}
     >
       <div className="flex items-center gap-1 sm:gap-1.5">
         <div className="flex items-center gap-1">
