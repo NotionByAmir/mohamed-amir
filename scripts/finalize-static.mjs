@@ -79,8 +79,8 @@ async function emitStaticMarkdownAndSchema() {
       throw new Error("Empty Markdown mirror rendered.");
     }
     const tokens = mdMod.estimateMarkdownTokens(md);
-    if (tokens >= 2800) {
-      throw new Error(`Markdown mirror exceeded 2800-token budget (${tokens} tokens).`);
+    if (tokens >= 2200) {
+      throw new Error(`Markdown mirror exceeded 2200-token budget (${tokens} tokens).`);
     }
     fs.writeFileSync(path.join(DIST_DIR, "index.md"), `${md}\n`, "utf8");
 

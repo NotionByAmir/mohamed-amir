@@ -13,18 +13,19 @@
     "staticMirrors": ["/index.md"]
   },
   "supportedErps": ["Odoo", "SAP Business One", "Oracle NetSuite", "QuickBooks Online"],
+  "systemsCount": 10,
   "webmcp": {
     "surface": "document.modelContext.registerTool",
     "tools": [
       {
         "name": "get_principal_systems_dossier",
         "readOnly": true,
-        "description": "Return Mohamed Amir's verified systems architecture dossier and flagship instrument metrics."
+        "description": "Return Mohamed Amir's 10-system verified architecture dossier across Bento instruments and Research Index."
       },
       {
         "name": "simulate_deterministic_audit_gate",
         "readOnly": true,
-        "description": "Run deterministic math and verification gates for CupelX packets, Mansoub DEC-03 Post-IMF debt curve, or API-Forensics probes."
+        "description": "Run deterministic evaluators for CupelX, Mansoub DEC-03, Market Microstructure, Auto-Forge, Motion Studio, or API-Forensics."
       }
     ]
   },

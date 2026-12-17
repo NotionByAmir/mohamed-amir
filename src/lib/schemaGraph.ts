@@ -1,7 +1,17 @@
 import { PRINCIPAL_PROFILE, SITE_URL } from "./siteConfig";
+import { SYSTEMS_REGISTRY } from "./systemsRegistry";
 
 export function buildSchemaGraph(siteUrl: string = SITE_URL) {
   const base = siteUrl.replace(/\/+$/, "");
+  const softwareNodes = SYSTEMS_REGISTRY.map((sys) => ({
+    "@type": "SoftwareApplication",
+    name: sys.sheetTitle,
+    applicationCategory: sys.schemaCategory,
+    operatingSystem: sys.operatingSystem,
+    ...(sys.externalUrl ? { url: sys.externalUrl } : {}),
+    creator: { "@id": `${base}/#person` },
+  }));
+
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -32,29 +42,7 @@ export function buildSchemaGraph(siteUrl: string = SITE_URL) {
         name: `${PRINCIPAL_PROFILE.name} | ${PRINCIPAL_PROFILE.role}`,
         author: { "@id": `${base}/#person` },
       },
-      {
-        "@type": "SoftwareApplication",
-        name: "CupelX",
-        applicationCategory: "BusinessApplication",
-        operatingSystem: "Web",
-        url: PRINCIPAL_PROFILE.cupelxUrl,
-        creator: { "@id": `${base}/#person` },
-      },
-      {
-        "@type": "SoftwareApplication",
-        name: "Mansoub (DEC-03)",
-        applicationCategory: "FinanceApplication",
-        operatingSystem: "Web",
-        url: PRINCIPAL_PROFILE.mansoubLiveUrl,
-        creator: { "@id": `${base}/#person` },
-      },
-      {
-        "@type": "SoftwareApplication",
-        name: "AmirFlow",
-        applicationCategory: "UtilitiesApplication",
-        operatingSystem: "Windows 11",
-        creator: { "@id": `${base}/#person` },
-      },
+      ...softwareNodes,
     ],
   };
 }

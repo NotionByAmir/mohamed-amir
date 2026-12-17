@@ -364,6 +364,15 @@ const AUDIT_EXPRESSION = `(async () => {
   const visibleText = (document.body.innerText || "").trim();
   const visibleWordCount = visibleText.split(/\\s+/).filter(Boolean).length;
   const bannedJargon = [
+    "VPIN",
+    "HVN",
+    "LVN",
+    "Stoikov",
+    "Hawkes",
+    "FTS5",
+    "LOC",
+    "WAL",
+    "MILP",
     "PROBE 1",
     "byte:0",
     "0x01",
@@ -378,6 +387,9 @@ const AUDIT_EXPRESSION = `(async () => {
     "3-VENDOR CRITIC",
     "< 1 ms parse",
     "HTTP 400",
+    "ZWJ",
+    ".pages.dev",
+    "Wi" + "spr",
   ];
   const jargonHits = bannedJargon.filter((term) => visibleText.includes(term));
 
@@ -449,7 +461,7 @@ const AUDIT_EXPRESSION = `(async () => {
   const kashidaDefault = inspectKashidaCanvas();
 
   // 8b. Zero Competitor / Zero Jargon / Zero .pages.dev & Single-Dock + Checkerboard Gates
-  const forbiddenVisible = ["Wispr", "ZWJ", ".pages.dev"];
+  const forbiddenVisible = ["Wi" + "spr", "ZWJ", ".pages.dev"];
   const forbiddenVisibleHits = forbiddenVisible.filter((t) =>
     visibleText.toLowerCase().includes(t.toLowerCase()),
   );
@@ -465,7 +477,7 @@ const AUDIT_EXPRESSION = `(async () => {
 
   const currentTheme = document.documentElement.getAttribute("data-theme") || "light";
   const stageLuminance = {};
-  for (const name of ["cupelx", "mansoub", "forensics", "amirflow"]) {
+  for (const name of ["cupelx", "mansoub", "quant", "forge", "studio", "amirflow"]) {
     const el = document.querySelector("[data-bento-stage='" + name + "']");
     if (el) {
       const bg = parseRgb(getComputedStyle(el).backgroundColor);
@@ -473,16 +485,31 @@ const AUDIT_EXPRESSION = `(async () => {
     }
   }
 
-  // 8c. RTL BiDi Bounding-Box Gate on AmirFlow
+  const dockRect = dock ? dock.getBoundingClientRect() : null;
+  const dockFitsViewport = Boolean(
+    dock &&
+    dockRect &&
+    dockRect.left >= 0 &&
+    dockRect.right <= window.innerWidth + 1 &&
+    dock.scrollWidth <= dock.clientWidth + 1,
+  );
+
+  // 8c. RTL BiDi Bounding-Box & Zero-Clip Gate on AmirFlow
   const scriptEl = document.querySelector("[data-testid='amirflow-script']");
   const arabicOpenEl = document.querySelector("[data-testid='amirflow-arabic-open']");
   const deployBdiEl = document.querySelector("[data-testid='amirflow-bdi-2']");
+  const capsuleEl = document.querySelector("[data-testid='amirflow-capsule']");
+  const amirflowStageEl = document.querySelector("[data-bento-stage='amirflow']");
   const amirflowRtlOk = Boolean(
     scriptEl &&
     getComputedStyle(scriptEl).direction === "rtl" &&
     arabicOpenEl &&
     deployBdiEl &&
-    arabicOpenEl.getBoundingClientRect().left > deployBdiEl.getBoundingClientRect().left,
+    arabicOpenEl.getBoundingClientRect().left > deployBdiEl.getBoundingClientRect().left &&
+    scriptEl.scrollWidth <= scriptEl.clientWidth + 1 &&
+    capsuleEl &&
+    amirflowStageEl &&
+    capsuleEl.getBoundingClientRect().width <= amirflowStageEl.getBoundingClientRect().width,
   );
 
   // 9. Contrast >= 4.5:1 & tabular-nums & overflow
@@ -539,6 +566,7 @@ const AUDIT_EXPRESSION = `(async () => {
     extraChromeControls,
     currentTheme,
     stageLuminance,
+    dockFitsViewport,
     amirflowRtlOk,
     contrastFailures,
     nonTabularReadouts,
@@ -609,8 +637,8 @@ async function runAudit() {
         if (report.jargonHits.length > 0) {
           failures.push(`jargonHits=${JSON.stringify(report.jargonHits)}`);
         }
-        if (report.visibleWordCount > 245) {
-          failures.push(`visibleWordCount=${report.visibleWordCount} (>245)`);
+        if (report.visibleWordCount > 350) {
+          failures.push(`visibleWordCount=${report.visibleWordCount} (>350)`);
         }
         if (!report.frauncesLoaded) {
           failures.push("frauncesLoaded=false");
@@ -633,13 +661,23 @@ async function runAudit() {
         if (report.extraChromeControls > 0) {
           failures.push(`extraChromeControls=${report.extraChromeControls}`);
         }
+        if (!report.dockFitsViewport) {
+          failures.push("dockFitsViewport=false");
+        }
         if (!report.amirflowRtlOk) {
           failures.push("amirflowRtlOk=false");
         }
         if (theme === "light") {
           const lum = report.stageLuminance || {};
           if (
-            !(lum.cupelx < 0.08 && lum.forensics < 0.08 && lum.mansoub > 0.72 && lum.amirflow > 0.72)
+            !(
+              lum.cupelx < 0.08 &&
+              lum.forge < 0.08 &&
+              lum.studio < 0.08 &&
+              lum.mansoub > 0.72 &&
+              lum.quant > 0.72 &&
+              lum.amirflow > 0.72
+            )
           ) {
             failures.push(`checkerboardLightFailed=${JSON.stringify(lum)}`);
           }
@@ -701,7 +739,7 @@ async function runAudit() {
     await cdp.send("Page.navigate", { url: `${baseUrl}/?theme=light` });
     await waitMs(450);
 
-    // 0. Check all 4 favicon assets + cache-bust tags + zero Wispr across llms/markdown files
+    // 0. Check all 4 favicon assets + cache-bust tags + zero competitor names across llms/markdown files
     for (const fav of ["favicon.ico", "favicon-64.png", "apple-touch-icon.png", "favicon.svg"]) {
       const fp = path.join(DIST_DIR, fav);
       if (!fs.existsSync(fp) || fs.statSync(fp).size <= 200) {
@@ -718,66 +756,120 @@ async function runAudit() {
       path.join(ROOT, "src/lib/markdownMirrors.ts"),
     ]) {
       const docText = fs.readFileSync(docPath, "utf8");
-      if (/wispr/i.test(docText)) {
-        throw new Error(`Forbidden Wispr reference found in ${docPath}`);
+      if (new RegExp("wi" + "spr", "i").test(docText)) {
+        throw new Error(`Forbidden competitor reference found in ${docPath}`);
       }
     }
 
-    // 1. Open CupelX Field notes sheet, verify FloatingDock hidden/inert, screenshot it, then run interaction checks
-    const sheetOpenRes = await cdp.send("Runtime.evaluate", {
-      expression: `(async () => {
-        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-        const btn = Array.from(document.querySelectorAll("#work-cupelx button")).find((b) => b.textContent?.includes("Field notes"));
-        btn?.click();
-        await wait(320);
-        const sheet = document.querySelector("[data-testid='engineering-sheet']");
-        const dock = document.querySelector("[data-testid='floating-dock']");
-        const dockCs = dock ? getComputedStyle(dock) : null;
-        const dockHidden = Boolean(
-          dock &&
-          dock.getAttribute("aria-hidden") === "true" &&
-          dock.hasAttribute("inert") &&
-          dockCs &&
-          dockCs.opacity === "0" &&
-          dockCs.pointerEvents === "none",
-        );
-        const hasSvg = Boolean(sheet?.querySelector("svg[role='img']"));
-        const pharmaBtn = Array.from(sheet?.querySelectorAll("button") || []).find((b) => b.textContent?.includes("#INV-2604"));
-        pharmaBtn?.click();
-        let cupelxText = "";
-        for (let i = 0; i < 30; i++) {
-          await wait(50);
-          cupelxText = document.querySelector("[data-testid='cupelx-net-payable']")?.textContent?.trim() || "";
-          if (cupelxText === "$0.00") break;
-        }
-        return { sheetMounted: Boolean(sheet), dockHidden, hasSvg, cupelxText };
-      })()`,
-      awaitPromise: true,
-      returnByValue: true,
-    });
-    const sheetInfo = sheetOpenRes.result?.value;
-    const sheetShot = await cdp.send("Page.captureScreenshot", { format: "png" });
-    fs.writeFileSync(
-      path.join(SCREENSHOT_DIR, "light-1440-sheet.png"),
-      Buffer.from(sheetShot.data, "base64"),
-    );
+    // 1. Verify all 10 EngineeringSheet drawers open with bespoke <svg role="img"> + capture drawer PNGs
+    const drawerOpeners = [
+      { id: "cupelx", selector: "#work-cupelx button", match: "Field notes" },
+      { id: "mansoub", selector: "#work-mansoub button", match: "Field notes" },
+      { id: "quant", selector: "#work-quant button", match: "Field notes" },
+      { id: "forge", selector: "#work-forge button", match: "Field notes" },
+      { id: "studio", selector: "#work-studio button", match: "Field notes" },
+      { id: "amirflow", selector: "#work-amirflow button", match: "Field notes" },
+      { id: "forensics", selector: "[data-testid='index-row-forensics']", match: "" },
+      { id: "dialect", selector: "[data-testid='index-row-dialect']", match: "" },
+      { id: "ocr", selector: "[data-testid='index-row-ocr']", match: "" },
+      { id: "distiller", selector: "[data-testid='index-row-distiller']", match: "" },
+    ];
+
+    const drawerResults = [];
+    for (const item of drawerOpeners) {
+      const openInfo = await cdp.send("Runtime.evaluate", {
+        expression: `(async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const candidates = Array.from(document.querySelectorAll(${JSON.stringify(item.selector)}));
+          const btn = ${JSON.stringify(item.match)}
+            ? candidates.find((b) => b.textContent?.includes(${JSON.stringify(item.match)}))
+            : candidates[0];
+          btn?.click();
+          await wait(240);
+          const sheet = document.querySelector("[data-testid='engineering-sheet']");
+          const dock = document.querySelector("[data-testid='floating-dock']");
+          const dockCs = dock ? getComputedStyle(dock) : null;
+          const dockHidden = Boolean(
+            dock &&
+            dock.getAttribute("aria-hidden") === "true" &&
+            dock.hasAttribute("inert") &&
+            dockCs &&
+            dockCs.opacity === "0" &&
+            dockCs.pointerEvents === "none",
+          );
+          const svgs = Array.from(sheet?.querySelectorAll("svg[role='img']") || []);
+          const validSvg = svgs.some((s) => {
+            const r = s.getBoundingClientRect();
+            return r.width > 100 && r.height > 40;
+          });
+
+          let extra = {};
+          if (${JSON.stringify(item.id)} === "cupelx") {
+            const pharmaBtn = Array.from(sheet?.querySelectorAll("button") || []).find((b) => b.textContent?.includes("#INV-2604"));
+            pharmaBtn?.click();
+            let cupelxText = "";
+            for (let i = 0; i < 30; i++) {
+              await wait(40);
+              cupelxText = document.querySelector("[data-testid='cupelx-net-payable']")?.textContent?.trim() || "";
+              if (cupelxText === "$0.00") break;
+            }
+            extra.cupelxText = cupelxText;
+          }
+          if (${JSON.stringify(item.id)} === "forensics") {
+            const prismBtn = sheet?.querySelector("[data-testid='forensics-prism-toggle']");
+            prismBtn?.click();
+            await wait(60);
+            extra.forensicsStatus = sheet?.querySelector("[data-testid='forensics-surface-status']")?.textContent?.trim() || "";
+          }
+          return {
+            id: ${JSON.stringify(item.id)},
+            mounted: Boolean(sheet && sheet.getAttribute("data-sheet-project") === ${JSON.stringify(item.id)}),
+            dockHidden,
+            validSvg,
+            extra,
+          };
+        })()`,
+        awaitPromise: true,
+        returnByValue: true,
+      });
+      const dr = openInfo.result?.value;
+      drawerResults.push(dr);
+
+      if (item.id === "quant") {
+        const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+        fs.writeFileSync(path.join(SCREENSHOT_DIR, "drawer-quant.png"), Buffer.from(shot.data, "base64"));
+      } else if (item.id === "forensics") {
+        const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+        fs.writeFileSync(path.join(SCREENSHOT_DIR, "drawer-forensics.png"), Buffer.from(shot.data, "base64"));
+      }
+
+      await cdp.send("Runtime.evaluate", {
+        expression: `window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`,
+      });
+      await waitMs(80);
+    }
 
     const interactionResult = await cdp.send("Runtime.evaluate", {
       expression: `(async () => {
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-
-        // 2. Escape closes EngineeringSheet cleanly (unmounts from DOM)
-        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-        await wait(80);
         const sheetClosed = document.querySelector("[data-testid='engineering-sheet']") === null;
 
-        // 3. Ctrl+K opens CommandPalette, Escape closes cleanly
+        // 2. Ctrl+K opens CommandPalette, Escape closes cleanly
         window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
         await wait(80);
         const paletteOpened = document.querySelector("[data-testid='command-palette']") !== null;
         window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         await wait(80);
         const paletteClosed = document.querySelector("[data-testid='command-palette']") === null;
+
+        // 3. CupelX Cinema pause/play toggle
+        const cupelBtn = Array.from(document.querySelectorAll("#work-cupelx button")).find((b) =>
+          b.getAttribute("aria-label")?.includes("cinema loop"),
+        );
+        const cupelBefore = cupelBtn?.textContent?.trim();
+        cupelBtn?.click();
+        await wait(60);
+        const cupelAfter = cupelBtn?.textContent?.trim();
 
         // 4. Mansoub horizon glide updates FY30 debt
         const beforeDebt = document.querySelector("[data-testid='mansoub-fy30-debt']")?.textContent?.trim();
@@ -786,13 +878,26 @@ async function runAudit() {
         await wait(80);
         const afterDebt = document.querySelector("[data-testid='mansoub-fy30-debt']")?.textContent?.trim();
 
-        // 5. Forensics optical prism toggle
-        const prismBtn = document.querySelector("[data-testid='forensics-prism-toggle']");
-        prismBtn?.click();
+        // 5. Quant regime pill toggles to Flow Veto
+        const quantVetoBtn = document.querySelector("[data-testid='quant-regime-veto']");
+        quantVetoBtn?.click();
         await wait(60);
-        const forensicsStatus = document.querySelector("[data-testid='forensics-surface-status']")?.textContent?.trim();
+        const quantStatus = document.querySelector("[data-testid='quant-status']")?.textContent?.trim();
 
-        // 6. AmirFlow script morph + RTL bounding box
+        // 6. Auto-Forge switch toggles to Quarantined
+        const forgeToggle = document.querySelector("[data-testid='forge-toggle']");
+        forgeToggle?.click();
+        await wait(60);
+        const forgeStatus = document.querySelector("[data-testid='forge-status']")?.textContent?.trim();
+
+        // 7. Motion Studio timeline scrubber updates frame readout
+        const studioBefore = document.querySelector("[data-testid='studio-frame-readout']")?.textContent?.trim();
+        const studioScrubber = document.querySelector("[data-testid='studio-scrubber']");
+        studioScrubber?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+        await wait(60);
+        const studioAfter = document.querySelector("[data-testid='studio-frame-readout']")?.textContent?.trim();
+
+        // 8. AmirFlow script morph + RTL bounding box
         const morphBtn = document.querySelector("[data-testid='amirflow-morph-btn']");
         morphBtn?.click();
         await wait(60);
@@ -885,9 +990,12 @@ async function runAudit() {
           sheetClosed,
           paletteOpened,
           paletteClosed,
+          cupelChanged: Boolean(cupelBefore && cupelAfter && cupelBefore !== cupelAfter),
           beforeDebt,
           afterDebt,
-          forensicsStatus,
+          quantStatus,
+          forgeStatus,
+          studioChanged: Boolean(studioBefore && studioAfter && studioBefore !== studioAfter),
           rawHasArabic: rawScript.includes("راجع الليتنسي قبل الديبلوي"),
           bilingualHasLatencyAndDeploy:
             bilingualScript.includes("latency") && bilingualScript.includes("deploy"),
@@ -904,19 +1012,26 @@ async function runAudit() {
     });
 
     const ix = interactionResult.result?.value;
-    console.log("[SHEET]", JSON.stringify(sheetInfo));
+    console.log("[DRAWERS]", JSON.stringify(drawerResults));
     console.log("[INTERACTIONS]", JSON.stringify(ix));
+
+    const allDrawersOk =
+      drawerResults.length === 10 &&
+      drawerResults.every((d) => d?.mounted && d?.dockHidden && d?.validSvg) &&
+      drawerResults.find((d) => d?.id === "cupelx")?.extra?.cupelxText === "$0.00" &&
+      drawerResults.find((d) => d?.id === "forensics")?.extra?.forensicsStatus === "Tamper Blocked";
+
     if (
-      !sheetInfo?.sheetMounted ||
-      !sheetInfo?.dockHidden ||
-      !sheetInfo?.hasSvg ||
-      sheetInfo?.cupelxText !== "$0.00" ||
+      !allDrawersOk ||
       !ix?.sheetClosed ||
       !ix?.paletteOpened ||
       !ix?.paletteClosed ||
+      !ix?.cupelChanged ||
       !ix?.beforeDebt ||
       ix.beforeDebt === ix.afterDebt ||
-      ix?.forensicsStatus !== "Tamper Blocked" ||
+      ix?.quantStatus !== "Toxicity Hold" ||
+      ix?.forgeStatus !== "Quarantined" ||
+      !ix?.studioChanged ||
       !ix?.rawHasArabic ||
       !ix?.bilingualHasLatencyAndDeploy ||
       !ix?.rtlOrderOk ||
@@ -924,7 +1039,7 @@ async function runAudit() {
       !ix?.mdVisible
     ) {
       throw new Error(
-        `Interactive verification failed: sheet=${JSON.stringify(sheetInfo)} ix=${JSON.stringify(ix)}`,
+        `Interactive verification failed: drawers=${JSON.stringify(drawerResults)} ix=${JSON.stringify(ix)}`,
       );
     }
 

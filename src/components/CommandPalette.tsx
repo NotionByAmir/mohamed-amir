@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { playMechanicalTick } from "../lib/audioFoley";
 import { PRINCIPAL_PROFILE } from "../lib/siteConfig";
+import { BENTO_SYSTEMS, SYSTEMS_REGISTRY } from "../lib/systemsRegistry";
 import type { SheetProjectId } from "./EngineeringSheet";
 import { IconArrowRight, IconArrowUpRight, IconCopy } from "./Icons";
 
@@ -44,71 +45,40 @@ export function CommandPalette({
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const actions = useMemo<PaletteAction[]>(
-    () => [
+  const actions = useMemo<PaletteAction[]>(() => {
+    const bentoJumpActions: PaletteAction[] = BENTO_SYSTEMS.map((sys) => ({
+      id: `jump-${sys.id}`,
+      group: "Selected Work",
+      label: `${sys.num} ${sys.title}`,
+      hint: "Jump",
+      run: () => onJumpSection(sys.domId),
+    }));
+
+    const sheetActions: PaletteAction[] = SYSTEMS_REGISTRY.map((sys) => ({
+      id: `sheet-${sys.id}`,
+      group: "Field Notes",
+      label: `Open ${sys.num} ${sys.shortTitle} Field Notes`,
+      hint: "Sheet",
+      run: () => onOpenSheet(sys.id),
+    }));
+
+    return [
+      ...bentoJumpActions,
       {
-        id: "jump-cupelx",
-        group: "Work",
-        label: "CupelX Cinema Stage",
+        id: "jump-index",
+        group: "Archive",
+        label: "Systems & Research Index (07 to 10)",
         hint: "Jump",
-        run: () => onJumpSection("work-cupelx"),
-      },
-      {
-        id: "jump-mansoub",
-        group: "Work",
-        label: "Mansoub Horizon Sculpture",
-        hint: "Jump",
-        run: () => onJumpSection("work-mansoub"),
-      },
-      {
-        id: "jump-forensics",
-        group: "Work",
-        label: "API-Forensics Optical Prism",
-        hint: "Jump",
-        run: () => onJumpSection("work-forensics"),
-      },
-      {
-        id: "jump-amirflow",
-        group: "Work",
-        label: "AmirFlow Floating Voice Capsule",
-        hint: "Jump",
-        run: () => onJumpSection("work-amirflow"),
+        run: () => onJumpSection("systems-index"),
       },
       {
         id: "jump-craft",
-        group: "Work",
+        group: "Craft",
         label: "Craft & Explorations (Kashida, Foley, Agent .md)",
         hint: "Jump",
         run: () => onJumpSection("craft"),
       },
-      {
-        id: "sheet-cupelx",
-        group: "Field Notes",
-        label: "Open CupelX Field Notes",
-        hint: "Sheet",
-        run: () => onOpenSheet("cupelx"),
-      },
-      {
-        id: "sheet-mansoub",
-        group: "Field Notes",
-        label: "Open Mansoub Field Notes",
-        hint: "Sheet",
-        run: () => onOpenSheet("mansoub"),
-      },
-      {
-        id: "sheet-forensics",
-        group: "Field Notes",
-        label: "Open API-Forensics Field Notes",
-        hint: "Sheet",
-        run: () => onOpenSheet("forensics"),
-      },
-      {
-        id: "sheet-amirflow",
-        group: "Field Notes",
-        label: "Open AmirFlow Field Notes",
-        hint: "Sheet",
-        run: () => onOpenSheet("amirflow"),
-      },
+      ...sheetActions,
       {
         id: "copy-email",
         group: "Contact",
@@ -161,19 +131,18 @@ export function CommandPalette({
         external: true,
         run: () => window.open(PRINCIPAL_PROFILE.github, "_blank", "noopener,noreferrer"),
       },
-    ],
-    [
-      onCopyEmail,
-      onJumpSection,
-      onOpenSheet,
-      onToggleSound,
-      onToggleTheme,
-      onToggleViewMode,
-      soundEnabled,
-      theme,
-      viewMode,
-    ],
-  );
+    ];
+  }, [
+    onCopyEmail,
+    onJumpSection,
+    onOpenSheet,
+    onToggleSound,
+    onToggleTheme,
+    onToggleViewMode,
+    soundEnabled,
+    theme,
+    viewMode,
+  ]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

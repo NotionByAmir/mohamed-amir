@@ -7,15 +7,24 @@ Contact: Amir@cupelx.com
 GitHub: https://github.com/NotionByAmir
 LinkedIn: https://www.linkedin.com/in/itsmohamedamir
 
-## Flagship Systems
+## Selected Work (Interactive Bento)
 
 - 01 CupelX (https://cupelx.com): Bounding-box OCR feeding deterministic freight detention, receipt, and pharmaceutical CoA verification rules before ERP draft generation (Odoo, SAP Business One, Oracle NetSuite, QuickBooks Online).
-- 02 Mansoub DEC-03 (https://notionbyamir.github.io/mansoub-dec03/): Seven-parameter sovereign debt solver pairing 6 macroeconomic equations with HiGHS MILP (5.6 ms core solve), Skewed-t DaR95 tail bounds, 54 official documents across 14 institutions, 63 PDF proofs, and a 69.5% FY2030 ceiling.
-- 03 API-Forensics: Cryptographic thinking.signature mutation probes (HTTP 400 rejection), wire-delimiter leak detection, and token-budget clamp tests alongside parallel multi-vendor diff critics.
-- 04 AmirFlow: Native Rust + Tauri v2 desktop voice capsule (< 9 MB binary, 33 MB RAM, 10 ms Cohere Transcribe 2.0 forced alignment, 21 ms headless Windows 11 UIA tree guards, 31/31 Rust tests).
+- 02 Mansoub DEC-03 (https://notionbyamir.github.io/mansoub-dec03/): Seven-parameter sovereign debt solver pairing 6 macroeconomic equations with HiGHS MILP (5.6 ms solve), Skewed-t DaR95 tail bounds, 54 official documents across 14 institutions, and a 69.5% FY2030 ceiling.
+- 03 Market Microstructure & Asset-DNA: 7-timeframe (1m..1wk) Volume-Profile HVN/LVN, OBI, Avellaneda-Stoikov Microprice, VPIN, Hawkes intensity, 60/40 purged walk-forward (3-bar purge gap), 16-asset macro committee across 206 sources, 51 Behavioral DNA profiles, 15,000 L2 ticks, 65,040 bars, and 30 Bayesian weights.
+- 04 Auto-Forge & Sovereign Agent OS: 17,275 LOC Rust + Python runtime uniting Dual-LLM DMZ isolation, Git worktree sandboxes, cross-family critics, and an 8-Gate Digital-Twin harness.
+- 05 Motion & Voice-Diff Studio: Voice-grounded authoring and 60fps deterministic motion engine combining OpenCV/PyAV optical-flow dissection, GSAP/Playwright frame seeking, 48kHz stereo foley, HarfBuzz Bezier calligraphy, 153 voice rules (66 human diffs), and 178 visual rules (150 audits).
+- 06 AmirFlow: Native Rust + Tauri v2 desktop voice capsule (3.5 MB installer, 4.1 MB portable, 33 MB RAM, 10 ms forced alignment, 21 ms headless Windows 11 UIA password-field refusal, 31/31 Rust tests).
+
+## Systems & Research Index
+
+- 07 API-Forensics & Multi-Pool Router: 282 probes across 35 fingerprints checking thinking.signature mutations (HTTP 400 expected), DSML leak scans, and max_tokens=5 billing clamps.
+- 08 Arabic Dialect Alignment Engine: Offline Arabic dialect retrieval and style-alignment R&D over 62,826 turn-pairs (45.2 MB FTS5), explicit FSM, and deterministic Egyptian orthography gate.
+- 09 Sovereign 4-Tier Document OCR: Cascading vector geometry, layout table reconstruction, bilingual Arabic/English OCR, and vision-language coordinate checks.
+- 10 Video-to-Playbook Distiller: Scene-cut visual contact sheets + 10 ms forced audio alignment + evidence-gated procedural compiler.
 
 ## Agent Endpoints
 
-- [Structured Markdown Dossier](__SITE_URL__/index.md): Full technical brief (< 2,800 tokens). Also served at __SITE_URL__/ via `Accept: text/markdown` or `?format=md`.
+- [Structured Markdown Dossier](__SITE_URL__/index.md): Full technical brief (< 2,200 tokens). Also served at __SITE_URL__/ via `Accept: text/markdown` or `?format=md`.
 - [Extended Technical Context](__SITE_URL__/llms-full.txt): Equations, benchmark cases, and WebMCP tool descriptors.
 - [Machine Discovery Manifest](__SITE_URL__/agents.json): JSON discovery schema and document.modelContext tool definitions.

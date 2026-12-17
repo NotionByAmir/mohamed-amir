@@ -2,15 +2,15 @@
 
 Canonical URL: __SITE_URL__
 Author: Mohamed Amir
-Role: Applied AI & Systems Architect
+Role: Design Engineer & Applied AI
 Location: Cairo, Egypt
 Email: Amir@cupelx.com
 
 ## 1. Governing Architectural Principle
 
-Pairing language and vision models with deterministic solvers, cryptographic verifiers, and native desktop engines. Every monetary calculation, clinical temperature curve, debt-to-GDP equation, and protocol invariant runs in typed code with explicit refusal boundaries.
+Pairing language and vision models with deterministic solvers, cryptographic verifiers, and native desktop engines. Every monetary calculation, clinical temperature curve, debt-to-GDP equation, market microstructure metric, and protocol invariant runs in typed code with explicit refusal boundaries.
 
-## 2. Verified Interactive Instrument Benchmarks
+## 2. Ten Curated Systems & Verified Benchmarks
 
 ### 01 / CupelX
 - Importer Case (#MAEU992810 / #FWD-88412, Container MSKU9084412): Billed $8,450.00 -> Stage 1 Terminal EIR free-day check (6 of 7 free days used) strips -$340.00 detention to $8,110.00 -> Stage 2 Receipt audit ($7,587 billed vs $7,025 receipts) strips -$562.00 unbacked 8% markup to $7,548.00 Net Approved ($5,073.00 GRN + $1,485.00 sold COGS DR 5110 + $990.00 open inventory).
@@ -22,16 +22,34 @@ Pairing language and vision models with deterministic solvers, cryptographic ver
 - Skewed-t Debt-at-Risk (DaR95) with nu = 5.5 and dynamic asymmetry xi = 1.32 + min(0.65, 0.35 * stress).
 - Core Engine: 6 quantitative equations + HiGHS MILP (5.6 ms solve), 54 official documents across 14 institutions, 63 PDF visual proofs, 18 reconciled divergences, 21 core mathematical invariants, 69.5% FY2030 ceiling.
 
-### 03 / API-Forensics
-- 3-step thinking.signature tamper probe (flips middle char 'A'/'B' and expects HTTP 400).
-- Wire-stream leak scan flagging internal <｜DSML｜> and <tool_call> delimiters.
-- Reasoning budget & max_tokens=5 inflation check (comp_tokens > 25 or premature finish_reason=max_tokens).
-- Parallel dual-slot cross-family diff critic enforcing P0/P1 ratchet before commit.
+### 03 / Adaptive Market Microstructure & Asset-DNA
+- 7-timeframe alignment (1m..1wk), Volume-Profile HVN/LVN liquidity pockets, Order-Book Imbalance (OBI), Avellaneda-Stoikov Microprice, VPIN flow toxicity, and Hawkes arrival intensity.
+- Learning & Calibration: 60/40 purged walk-forward validation with a 3-bar purge gap, 3-horizon counterfactual post-exit autopsies, 16-asset macro committee across 206 sources, 51 per-asset Behavioral DNA profiles, 15,000 L2 order-book tape ticks, 65,040 historical bars, and 30 live Bayesian weights.
 
-### 04 / AmirFlow
+### 04 / Auto-Forge & Sovereign Agent OS
+- 17,275 LOC Rust + Python runtime combining Dual-LLM DMZ isolation, isolated Git worktrees, cross-family diff critics, and an 8-Gate Digital-Twin harness.
+- Companion governance invariant: "A recorded statement does not itself authorize execution."
+
+### 05 / Motion & Voice-Diff Studio
+- Voice-grounded authoring, 60fps deterministic motion engine, and compounding critics: OpenCV/PyAV optical-flow video style dissection, 60fps GSAP/Playwright frame seeker, 48kHz procedural stereo foley, and HarfBuzz Bezier calligraphy.
+- Compounding Rule Memory: 153 voice rules learned from 66 human text diffs and 178 visual rules learned across 150 DOM/VLM design audits.
+
+### 06 / AmirFlow
 - Rust + Tauri v2 desktop binary: < 9 MB package (3.5 MB installer, 4.1 MB portable), 33 MB RAM, 31/31 Rust tests.
 - 10 ms Cohere Transcribe 2.0 forced alignment restores Arabic-English code-switching without transliteration loss.
 - 21 ms headless Windows 11 UIA tree check verifies editable targets and enforces a hard refusal veto on IsPassword=true fields with zero mouse hijacking.
+
+### 07 / API-Forensics & Multi-Pool Router
+- 282 probes across 35 fingerprints: thinking.signature tamper probe (flips middle char 'A'/'B', expects HTTP 400), internal <｜DSML｜> / <tool_call> stream leak scan, max_tokens=5 billing clamp, and dual-slot cross-family diff critic.
+
+### 08 / Arabic Dialect Alignment Engine
+- Offline Arabic dialect retrieval and style-alignment R&D over 62,826 turn-pairs (45.2 MB local SQLite FTS5 corpus), explicit conversational finite-state machine, and deterministic Egyptian orthography gate (zero tatweel).
+
+### 09 / Sovereign 4-Tier Document OCR
+- Tier 1 PDF vector geometry -> Tier 2 deterministic table reconstruction -> Tier 3 bilingual Arabic/English OCR -> Tier 4 vision-language coordinate verification with homoglyph escalation.
+
+### 10 / Video-to-Playbook Distiller
+- Scene-cut visual contact sheets + 10 ms forced audio alignment + evidence-gated procedural spec compiler dropping ungrounded instructions.
 
 ## 3. WebMCP Read-Only Tools (document.modelContext)
 - get_principal_systems_dossier

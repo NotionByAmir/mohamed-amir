@@ -104,7 +104,7 @@ export function InstrumentAmirFlow({
       {/* Checkerboard Frosted-Stone / Drafting-Glass Stage */}
       <div
         data-bento-stage="amirflow"
-        className={`relative flex min-h-[240px] w-full flex-col justify-between overflow-hidden rounded-[14px] border p-5 ${
+        className={`relative flex min-h-[248px] w-full flex-col justify-between overflow-hidden rounded-[14px] border p-3.5 sm:p-5 md:flex-1 ${
           isLight
             ? "border-[var(--border-hairline)] bg-[#efeee9] text-[#121316]"
             : "border-white/12 bg-[#13161e] text-[#f4f4f6]"
@@ -191,14 +191,14 @@ export function InstrumentAmirFlow({
             style={{
               transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
             }}
-            className={`inline-flex cursor-grab items-center gap-3 rounded-full border px-4 py-2.5 backdrop-blur-md active:cursor-grabbing ${
+            className={`inline-flex max-w-full cursor-grab items-center gap-2 rounded-full border px-3 py-2 backdrop-blur-md active:cursor-grabbing sm:gap-3 sm:px-4 sm:py-2.5 ${
               isLight
                 ? "border-[#d4d2cb] bg-white/90 text-[#121316] shadow-[0_12px_28px_-12px_rgba(18,19,22,0.22)]"
                 : "border-white/22 bg-[#161a23]/85 text-[#f4f4f6] shadow-[0_14px_34px_-10px_rgba(0,0,0,0.75)]"
             }`}
           >
             <span
-              className={`inline-flex h-7 w-7 items-center justify-center rounded-full ${
+              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
                 isLight ? "bg-[#ecfdf5] text-[#047857]" : "bg-white/12 text-[#6ee7b7]"
               }`}
             >
@@ -209,10 +209,10 @@ export function InstrumentAmirFlow({
               width={118}
               height={24}
               aria-hidden="true"
-              className="h-[24px] w-[118px]"
+              className="h-[24px] w-[86px] shrink-0 sm:w-[118px]"
             />
             <span
-              className={`font-mono text-[11px] ${
+              className={`shrink-0 font-mono text-[11px] ${
                 isLight ? "text-[#4b505a]" : "text-[#d1d5db]"
               }`}
             >
@@ -226,7 +226,7 @@ export function InstrumentAmirFlow({
           dir="rtl"
           lang="ar"
           data-testid="amirflow-script"
-          className={`rounded-[10px] border px-4 py-2.5 text-center text-base font-medium ${
+          className={`rounded-[10px] border px-3 py-2 text-center text-[15px] font-medium sm:px-4 sm:py-2.5 sm:text-base ${
             isLight
               ? "border-[#dcdad3] bg-white/85 text-[#121316]"
               : "border-white/12 bg-black/35 text-[#f4f4f6]"

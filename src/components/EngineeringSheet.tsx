@@ -4,21 +4,29 @@ import {
   AMIRFLOW_METRICS,
   type CupelxStage,
   type CupelxTrack,
+  type ForgeScenario,
   MANSOUB_PRESETS,
   MANSOUB_VERIFIED_METRICS,
   type MansoubPresetKey,
+  type QuantRegime,
+  type StudioMode,
   type UiaTargetRef,
   cupelxReducer,
   evaluateAmirFlowStep,
   evaluateForensicsProbe,
+  evaluateForgeGate,
+  evaluateQuantMicrostructure,
+  evaluateStudioTimeline,
   runMansoubSimulation,
 } from "../lib/instruments";
 import { useSpringNumber } from "../lib/motion";
-import { PRINCIPAL_PROFILE, SUPPORTED_ERPS } from "../lib/siteConfig";
+import { SUPPORTED_ERPS } from "../lib/siteConfig";
+import { SYSTEM_BY_ID, type SystemId } from "../lib/systemsRegistry";
 import { IconArrowUpRight, IconClose } from "./Icons";
-import { PatternSchematicPanel, type SchematicKind } from "./PatternSchematic";
+import { ForensicsPrismStage } from "./InstrumentForensics";
+import { PatternSchematicPanel } from "./PatternSchematic";
 
-export type SheetProjectId = SchematicKind;
+export type SheetProjectId = SystemId;
 
 interface EngineeringSheetProps {
   project: SheetProjectId | null;
@@ -26,36 +34,6 @@ interface EngineeringSheetProps {
   soundEnabled: boolean;
   onClose: () => void;
 }
-
-const SHEET_META: Record<
-  SheetProjectId,
-  { title: string; summary: string; externalLabel?: string; externalUrl?: string }
-> = {
-  cupelx: {
-    title: "CupelX",
-    summary:
-      "Separates PDF bounding-box reading from deterministic accounting rules so freight detention, receipt markups, and lab lot mismatches block payment before an ERP draft is generated.",
-    externalLabel: "Open cupelx.com",
-    externalUrl: PRINCIPAL_PROFILE.cupelxUrl,
-  },
-  mansoub: {
-    title: "Mansoub DEC-03",
-    summary:
-      "Seven-parameter sovereign fiscal simulator combining six macroeconomic equations with HiGHS optimization and Skewed-t DaR95 tail bounds against a 69.5% FY2030 ceiling.",
-    externalLabel: "Open Live Simulator",
-    externalUrl: PRINCIPAL_PROFILE.mansoubLiveUrl,
-  },
-  forensics: {
-    title: "API-Forensics",
-    summary:
-      "Six-probe cryptographic verifier checking thinking.signature mutations, internal DSML stream leaks, and max_tokens=5 billing clamps alongside multi-vendor diff critics.",
-  },
-  amirflow: {
-    title: "AmirFlow",
-    summary:
-      "Native Rust and Tauri v2 Windows desktop voice capsule pairing 10 ms Cohere forced alignment with a 21 ms headless UIA guard that refuses password fields.",
-  },
-};
 
 function formatCurrency(usd: number): string {
   return `$${usd.toLocaleString("en-US", {
@@ -74,10 +52,12 @@ export function EngineeringSheet({
   const panelRef = useRef<HTMLDivElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
 
-  // Interactive sheet-only states (unmounted cleanly when closed)
   const [cupelxTrack, setCupelxTrack] = useState<CupelxTrack>("freight");
   const [cupelxStage, setCupelxStage] = useState<CupelxStage>(2);
   const [mansoubPreset, setMansoubPreset] = useState<MansoubPresetKey>("post_imf");
+  const [quantRegime, setQuantRegime] = useState<QuantRegime>("pocket");
+  const [forgeScenario, setForgeScenario] = useState<ForgeScenario>("verified");
+  const [studioMode, setStudioMode] = useState<StudioMode>("cinema");
   const [flipSig, setFlipSig] = useState(true);
   const [dsmlLeak, setDsmlLeak] = useState(false);
   const [tokenClamp, setTokenClamp] = useState(false);
@@ -136,6 +116,14 @@ export function EngineeringSheet({
     [mansoubPreset],
   );
 
+  const quantSim = useMemo(
+    () => evaluateQuantMicrostructure(quantRegime, 0.46),
+    [quantRegime],
+  );
+
+  const forgeSim = useMemo(() => evaluateForgeGate(forgeScenario), [forgeScenario]);
+  const studioSim = useMemo(() => evaluateStudioTimeline(0.62, studioMode), [studioMode]);
+
   const forensicsVerdict = useMemo(
     () =>
       evaluateForensicsProbe({
@@ -154,7 +142,7 @@ export function EngineeringSheet({
 
   if (!project) return null;
 
-  const meta = SHEET_META[project];
+  const meta = SYSTEM_BY_ID[project];
 
   return (
     <div
@@ -162,6 +150,7 @@ export function EngineeringSheet({
       aria-modal="true"
       aria-labelledby="sheet-title"
       data-testid="engineering-sheet"
+      data-sheet-project={project}
       className="fixed inset-0 z-[45] flex justify-end bg-[rgba(10,11,13,0.62)] backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -174,13 +163,13 @@ export function EngineeringSheet({
         <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
           <div>
             <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-secondary)]">
-              Engineering Field Notes
+              Engineering Field Notes · {meta.num}
             </div>
             <h2
               id="sheet-title"
               className="mt-1 mb-0 text-xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)]"
             >
-              {meta.title}
+              {meta.sheetTitle}
             </h2>
           </div>
 
@@ -200,14 +189,34 @@ export function EngineeringSheet({
         </div>
 
         <p className="mt-4 mb-0 text-sm leading-relaxed text-[var(--ink-secondary)]">
-          {meta.summary}
+          {meta.sheetSummary}
         </p>
 
-        {/* Architecture Schematic */}
+        {/* Bespoke Vector SVG Architecture Schematic */}
         <PatternSchematicPanel kind={project} />
 
+        {/* Verified Telemetry & Architectural Specs */}
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          {meta.specs.map((spec) => (
+            <div
+              key={spec.label}
+              className="rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2"
+            >
+              <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-secondary)]">
+                {spec.label}
+              </div>
+              <div
+                data-numeric-readout="true"
+                className="mt-0.5 font-mono text-xs font-semibold text-[var(--ink-primary)] tabular-nums"
+              >
+                {spec.value}
+              </div>
+            </div>
+          ))}
+        </div>
+
         {/* Project-Specific Deterministic Workbench */}
-        <div className="mt-5 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
+        <div className="mt-4 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
           {project === "cupelx" ? (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -336,18 +345,133 @@ export function EngineeringSheet({
                   </div>
                 </div>
               </div>
+            </div>
+          ) : null}
 
-              <div className="font-mono text-[11px] text-[var(--ink-secondary)]">
-                Corpus: {MANSOUB_VERIFIED_METRICS.officialDocuments} official documents across{" "}
-                {MANSOUB_VERIFIED_METRICS.institutions} institutions ·{" "}
-                {MANSOUB_VERIFIED_METRICS.pdfProofs} visual PDF proofs ·{" "}
-                {MANSOUB_VERIFIED_METRICS.solverEngine}
+          {project === "quant" ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    ["pocket", "HVN Pocket"],
+                    ["sweep", "Stoikov Lift"],
+                    ["veto", "VPIN / Hawkes Veto"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      playMechanicalTick(key === "veto" ? "veto" : "click", soundEnabled);
+                      setQuantRegime(key);
+                    }}
+                    className={`min-h-[32px] rounded-full px-3 font-mono text-[11px] font-medium ${
+                      quantRegime === key
+                        ? "bg-[var(--control-active-bg)] text-[var(--control-active-ink)]"
+                        : "border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-center font-mono text-xs">
+                <div className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2">
+                  <div className="text-[10px] text-[var(--ink-secondary)]">OBI Balance</div>
+                  <div data-numeric-readout="true" className="mt-0.5 font-semibold tabular-nums">
+                    {quantSim.orderImbalancePct > 0 ? "+" : ""}
+                    {quantSim.orderImbalancePct}%
+                  </div>
+                </div>
+                <div className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2">
+                  <div className="text-[10px] text-[var(--ink-secondary)]">VPIN Toxicity</div>
+                  <div data-numeric-readout="true" className="mt-0.5 font-semibold tabular-nums">
+                    {quantSim.flowToxicityPct}%
+                  </div>
+                </div>
+                <div className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2">
+                  <div className="text-[10px] text-[var(--ink-secondary)]">Gate State</div>
+                  <div className="mt-0.5 font-semibold">
+                    {quantSim.vetoActive ? "VETO" : "OPEN"}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {project === "forge" ? (
+            <div className="space-y-3">
+              <div className="flex gap-1.5">
+                {(
+                  [
+                    ["verified", "Verified Patch"],
+                    ["breach", "Boundary Breach"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      playMechanicalTick(key === "breach" ? "veto" : "seal", soundEnabled);
+                      setForgeScenario(key);
+                    }}
+                    className={`min-h-[32px] rounded-full px-3 font-mono text-[11px] font-medium ${
+                      forgeScenario === key
+                        ? "bg-[var(--control-active-bg)] text-[var(--control-active-ink)]"
+                        : "border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2.5 font-mono text-xs text-[var(--ink-primary)]">
+                {forgeSim.verdictCode}: {forgeSim.mainStatus}
+              </div>
+            </div>
+          ) : null}
+
+          {project === "studio" ? (
+            <div className="space-y-3">
+              <div className="flex gap-1.5">
+                {(
+                  [
+                    ["cinema", "60fps Cinema Seeker"],
+                    ["voice", "Voice-Diff Pass"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      playMechanicalTick("harmonic", soundEnabled);
+                      setStudioMode(key);
+                    }}
+                    className={`min-h-[32px] rounded-full px-3 font-mono text-[11px] font-medium ${
+                      studioMode === key
+                        ? "bg-[var(--control-active-bg)] text-[var(--control-active-ink)]"
+                        : "border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div
+                data-numeric-readout="true"
+                className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2.5 font-mono text-xs text-[var(--ink-primary)] tabular-nums"
+              >
+                {studioSim.activePassLabel} · Frame {studioSim.frameNumber} ({studioSim.timecode}) ·{" "}
+                {studioSim.voiceRulesCount} voice / {studioSim.visualRulesCount} visual rules
               </div>
             </div>
           ) : null}
 
           {project === "forensics" ? (
-            <div className="space-y-3">
+            <div className="space-y-4">
+              <ForensicsPrismStage soundEnabled={soundEnabled} />
+
               <div className="flex flex-wrap gap-2">
                 {[
                   ["Signature Tamper", flipSig, () => setFlipSig((v) => !v)],
@@ -406,7 +530,7 @@ export function EngineeringSheet({
 
           {project === "amirflow" ? (
             <div className="space-y-3">
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -448,7 +572,37 @@ export function EngineeringSheet({
               </div>
             </div>
           ) : null}
+
+          {project === "dialect" || project === "ocr" || project === "distiller" ? (
+            <div className="space-y-2">
+              <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-secondary)]">
+                Deterministic Verification Invariants
+              </div>
+              {meta.invariants.map((inv) => (
+                <div
+                  key={inv}
+                  className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-[11px] text-[var(--ink-primary)]"
+                >
+                  {inv}
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
+
+        {/* Invariants Footer for Bento items */}
+        {project !== "dialect" && project !== "ocr" && project !== "distiller" ? (
+          <div className="mt-4 space-y-1.5">
+            {meta.invariants.map((inv) => (
+              <div
+                key={inv}
+                className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 py-2 font-mono text-[11px] text-[var(--ink-secondary)]"
+              >
+                {inv}
+              </div>
+            ))}
+          </div>
+        ) : null}
 
         {meta.externalUrl ? (
           <div className="mt-5 flex justify-end">

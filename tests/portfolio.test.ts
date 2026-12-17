@@ -6,10 +6,16 @@ import { onRequest } from "../functions/_middleware";
 import { playMechanicalTick } from "../src/lib/audioFoley";
 import {
   AMIRFLOW_METRICS,
+  FORGE_VERIFIED_METRICS,
   MANSOUB_PRESETS,
+  QUANT_VERIFIED_METRICS,
+  STUDIO_VERIFIED_METRICS,
   cupelxReducer,
   evaluateAmirFlowStep,
   evaluateForensicsProbe,
+  evaluateForgeGate,
+  evaluateQuantMicrostructure,
+  evaluateStudioTimeline,
   runMansoubSimulation,
 } from "../src/lib/instruments";
 import { buildKashidaWordParts } from "../src/lib/kashida";
@@ -21,7 +27,15 @@ import {
 import { stepSpring } from "../src/lib/motion";
 import { buildSchemaGraph } from "../src/lib/schemaGraph";
 import { CONTENT_SIGNAL_HEADER, PRINCIPAL_PROFILE, SITE_URL } from "../src/lib/siteConfig";
-import { registerPortfolioWebMcpTools } from "../src/lib/webmcp";
+import {
+  BENTO_SYSTEMS,
+  INDEX_SYSTEMS,
+  SYSTEMS_REGISTRY,
+} from "../src/lib/systemsRegistry";
+import {
+  executeGetPrincipalSystemsDossier,
+  registerPortfolioWebMcpTools,
+} from "../src/lib/webmcp";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -76,6 +90,28 @@ const PURGED_PATTERNS: readonly { label: string; regex: RegExp }[] = [
   { label: "ويسبر", regex: /ويسبر/ },
   { label: "quota", regex: /\bquota\b/i },
   { label: "كوتا", regex: /كوتا/ },
+  { label: "Thndr", regex: /thndr/i },
+  { label: "9222", regex: /:9222\b|\b9222\b/ },
+  { label: "OmeTV", regex: /ometv/i },
+  { label: "camctl", regex: /camctl/i },
+  { label: "LiveFaceCam", regex: /livefacecam/i },
+  { label: "Messenger", regex: /\bmessenger\b/i },
+  { label: "amir-bot", regex: /amir[-_]bot/i },
+  { label: "comment_copilot", regex: /comment_copilot/i },
+  { label: "warmup_comment", regex: /warmup_comment/i },
+  { label: "network_radar", regex: /network_radar/i },
+  { label: "sniperctl", regex: /sniperctl/i },
+  { label: "Prospect-XRay", regex: /prospect[-_\s]?xray/i },
+  { label: "prospect_clipper", regex: /prospect_clipper/i },
+  { label: "mena-radar", regex: /mena-radar/i },
+  { label: "registry-sniper", regex: /registry-sniper/i },
+  { label: "usaspending", regex: /usaspending/i },
+  { label: "funded-sniper", regex: /funded-sniper/i },
+  { label: "promo-sniper", regex: /promo-sniper/i },
+  { label: "cn-relay", regex: /cn-relay/i },
+  { label: "PriorityLedger", regex: /priority[-_\s]?ledger/i },
+  { label: "100.114.", regex: /100\.114\./ },
+  { label: "companion_auth", regex: /companion_auth/i },
 ];
 
 function walkFiles(dir: string, exts: string[]): string[] {
@@ -194,6 +230,47 @@ describe("Instrument 04: AmirFlow code-switch & Windows 11 UIA guard", () => {
   });
 });
 
+describe("Unified 10-System Registry & New Bento Evaluators", () => {
+  it("exposes 10 unique systems (6 Bento + 4 Index) with complete schematic specs", () => {
+    expect(SYSTEMS_REGISTRY).toHaveLength(10);
+    expect(BENTO_SYSTEMS).toHaveLength(6);
+    expect(INDEX_SYSTEMS).toHaveLength(4);
+    const ids = new Set(SYSTEMS_REGISTRY.map((s) => s.id));
+    expect(ids.size).toBe(10);
+    for (const sys of SYSTEMS_REGISTRY) {
+      expect(sys.schematic.nodes).toHaveLength(4);
+      expect(sys.schematic.boundary.length).toBeGreaterThan(12);
+      expect(sys.specs.length).toBeGreaterThanOrEqual(4);
+    }
+    for (const idxSys of INDEX_SYSTEMS) {
+      const words = idxSys.surfaceBlurb.trim().split(/\s+/).length;
+      expect(words).toBeLessThanOrEqual(13);
+    }
+  });
+
+  it("evaluates Quant Microstructure, Auto-Forge Worktree, and Motion Studio deterministically", () => {
+    const pocket = evaluateQuantMicrostructure("pocket", 0.5);
+    const veto = evaluateQuantMicrostructure("veto", 0.5);
+    expect(pocket.vetoActive).toBe(false);
+    expect(veto.vetoActive).toBe(true);
+    expect(veto.flowToxicityPct).toBeGreaterThanOrEqual(75);
+    expect(QUANT_VERIFIED_METRICS.assetProfiles).toBe(51);
+
+    const verified = evaluateForgeGate("verified");
+    const breach = evaluateForgeGate("breach");
+    expect(verified.quarantined).toBe(false);
+    expect(verified.mainStatus).toBe("Sealed to main");
+    expect(breach.quarantined).toBe(true);
+    expect(breach.mainStatus).toBe("Main untouched");
+    expect(FORGE_VERIFIED_METRICS.rustLoc).toBe(17275);
+
+    const studio = evaluateStudioTimeline(0.5, "cinema");
+    expect(studio.frameNumber).toBeGreaterThan(1);
+    expect(studio.voiceRulesCount).toBe(STUDIO_VERIFIED_METRICS.voiceRules);
+    expect(studio.visualRulesCount).toBe(STUDIO_VERIFIED_METRICS.visualRules);
+  });
+});
+
 describe("Spring physics helper", () => {
   it("converges smoothly and clamps large frame gaps", () => {
     let state = { value: 8450, velocity: 0, settled: false };
@@ -222,7 +299,7 @@ describe("Edge Markdown negotiation & WebMCP", () => {
     expect(res.headers.get("Vary")).toContain("Accept");
     expect(res.headers.get("Content-Signal")).toBe(CONTENT_SIGNAL_HEADER);
     const body = await res.text();
-    expect(estimateMarkdownTokens(body)).toBeLessThan(2800);
+    expect(estimateMarkdownTokens(body)).toBeLessThan(2200);
   });
 
   it("respects wildcard media specificity when text/* outranks text/markdown", () => {
@@ -322,14 +399,19 @@ describe("Content hygiene, personal identity lock, manifests, and bundle constra
     expect(parsed["cupelxPricingGuardrail"]).toBeUndefined();
 
     const graph = buildSchemaGraph(SITE_URL);
-    expect(graph["@graph"]).toHaveLength(5);
+    expect(graph["@graph"]).toHaveLength(12);
     const serialized = JSON.stringify(graph);
     expect(serialized).not.toContain("DVM");
     expect(serialized).not.toContain("Amir Systems");
     expect(serialized).not.toContain("honorificPrefix");
 
+    const dossier = executeGetPrincipalSystemsDossier();
+    expect(dossier.systems).toHaveLength(10);
+    expect(dossier.flagshipSystems).toHaveLength(6);
+    expect(dossier.researchIndex).toHaveLength(4);
+
     const md = renderPortfolioMarkdown(SITE_URL);
-    expect(estimateMarkdownTokens(md)).toBeLessThan(2800);
+    expect(estimateMarkdownTokens(md)).toBeLessThan(2200);
   });
 
   it("keeps built client JS gzipped size strictly below 150 KB when dist/ exists", () => {

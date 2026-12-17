@@ -10,8 +10,11 @@ import {
 } from "./components/Icons";
 import { InstrumentAmirFlow } from "./components/InstrumentAmirFlow";
 import { InstrumentCupelX } from "./components/InstrumentCupelX";
-import { InstrumentForensics } from "./components/InstrumentForensics";
+import { InstrumentForge } from "./components/InstrumentForge";
 import { InstrumentMansoub } from "./components/InstrumentMansoub";
+import { InstrumentQuant } from "./components/InstrumentQuant";
+import { InstrumentStudio } from "./components/InstrumentStudio";
+import { SystemsIndex } from "./components/SystemsIndex";
 import { playMechanicalTick } from "./lib/audioFoley";
 import { estimateMarkdownTokens, renderPortfolioMarkdown } from "./lib/markdownMirrors";
 import { PRINCIPAL_PROFILE, SITE_URL } from "./lib/siteConfig";
@@ -50,7 +53,7 @@ export function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [activeSheet, setActiveSheet] = useState<SheetProjectId | null>(null);
   const [copiedNotice, setCopiedNotice] = useState("");
-  const [activeSection, setActiveSection] = useState("work-cupelx");
+  const [activeSection, setActiveSection] = useState("work-section");
   const [cairoTime, setCairoTime] = useState<string>(formatCairoClock);
 
   useEffect(() => {
@@ -75,7 +78,7 @@ export function App() {
 
   useEffect(() => {
     if (viewMode !== "human" || typeof IntersectionObserver === "undefined") return;
-    const ids = ["work-cupelx", "work-mansoub", "work-forensics", "work-amirflow"];
+    const ids = ["work-section", "systems-index", "craft"];
     const elements = ids
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => el !== null);
@@ -205,8 +208,8 @@ export function App() {
             data-intro-copy="true"
             className="mt-2.5 mb-0 max-w-[54ch] text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-[15px]"
           >
-            Now in Cairo: building trade audit tools at CupelX, sovereign fiscal models, and
-            quiet native voice tools.
+            Now in Cairo: building trade checks at CupelX, market-microstructure and fiscal
+            models, plus native voice and motion tools.
           </p>
         </header>
 
@@ -260,7 +263,7 @@ export function App() {
             </section>
           ) : (
             <>
-              <section aria-labelledby="work-heading">
+              <section id="work-section" aria-labelledby="work-heading">
                 <div className="mb-4 flex items-baseline justify-between gap-4">
                   <h2
                     id="work-heading"
@@ -270,11 +273,11 @@ export function App() {
                     <span className="font-display italic font-semibold">Work</span>
                   </h2>
                   <span className="font-mono text-xs text-[var(--ink-secondary)]">
-                    Four interactive pieces
+                    Six interactive pieces
                   </span>
                 </div>
 
-                {/* Asymmetric Checkerboard Bento (7/5 then 5/7) */}
+                {/* 3-Row Asymmetric Checkerboard Bento (7/5, 5/7, 5/7) */}
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
                   <div className="md:col-span-7 flex">
                     <div className="w-full flex [&>article]:w-full">
@@ -295,9 +298,26 @@ export function App() {
                   </div>
                   <div className="md:col-span-5 flex">
                     <div className="w-full flex [&>article]:w-full">
-                      <InstrumentForensics
+                      <InstrumentQuant
                         soundEnabled={soundEnabled}
-                        onOpenNotes={() => setActiveSheet("forensics")}
+                        theme={theme}
+                        onOpenNotes={() => setActiveSheet("quant")}
+                      />
+                    </div>
+                  </div>
+                  <div className="md:col-span-7 flex">
+                    <div className="w-full flex [&>article]:w-full">
+                      <InstrumentForge
+                        soundEnabled={soundEnabled}
+                        onOpenNotes={() => setActiveSheet("forge")}
+                      />
+                    </div>
+                  </div>
+                  <div className="md:col-span-5 flex">
+                    <div className="w-full flex [&>article]:w-full">
+                      <InstrumentStudio
+                        soundEnabled={soundEnabled}
+                        onOpenNotes={() => setActiveSheet("studio")}
                       />
                     </div>
                   </div>
@@ -312,6 +332,11 @@ export function App() {
                   </div>
                 </div>
               </section>
+
+              <SystemsIndex
+                soundEnabled={soundEnabled}
+                onOpenNotes={(id) => setActiveSheet(id)}
+              />
 
               <CraftExplorations
                 theme={theme}

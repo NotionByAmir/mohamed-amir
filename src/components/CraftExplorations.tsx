@@ -155,7 +155,7 @@ export function CraftExplorations({
               Elastic Arabic Kashida
             </h3>
             <p className="mt-1 mb-0 text-xs text-[var(--ink-secondary)]">
-              Calligraphic baseline stretch measured straight from the typeface stem.
+              Baseline stretch measured from the typeface stem.
             </p>
           </div>
         </article>
@@ -196,7 +196,7 @@ export function CraftExplorations({
               Watchmaker Foley
             </h3>
             <p className="mt-1 mb-0 text-xs text-[var(--ink-secondary)]">
-              Synthesized sub-20 ms mechanical clicks on user gesture.
+              Sub-20 ms synthesized clicks on gesture.
             </p>
           </div>
         </article>
@@ -252,7 +252,7 @@ export function CraftExplorations({
               Agent Markdown
             </h3>
             <p className="mt-1 mb-0 text-xs text-[var(--ink-secondary)]">
-              Edge content negotiation serving Markdown on Accept: text/markdown.
+              Edge negotiation serving Markdown on Accept.
             </p>
           </div>
         </article>

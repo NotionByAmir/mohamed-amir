@@ -1,61 +1,8 @@
 import { playMechanicalTick } from "../lib/audioFoley";
+import { SYSTEM_BY_ID, type SystemId, type SystemSchematicSpec } from "../lib/systemsRegistry";
 import { IconChevron } from "./Icons";
 
-export type SchematicKind = "cupelx" | "mansoub" | "forensics" | "amirflow";
-
-const SCHEMATICS: Record<
-  SchematicKind,
-  {
-    title: string;
-    nodes: [string, string, string, string];
-    boundary: string;
-  }
-> = {
-  cupelx: {
-    title: "CupelX Partition: OCR Coordinates -> Deterministic Rules -> GL Bifurcation",
-    nodes: [
-      "PDF Bounding Boxes",
-      "EIR & Receipt Math",
-      "Wire Hold Veto",
-      "2-Entry ERP Draft",
-    ],
-    boundary:
-      "Refusal: Holds wire if CoA lot diverges or receipt proof is absent; zero direct GL 1410 override.",
-  },
-  mansoub: {
-    title: "Mansoub Partition: Official Corpus -> 6 Equations & HiGHS -> DaR95 Tail",
-    nodes: [
-      "54 Official Docs",
-      "7-Param Shock Engine",
-      "69.5% Ceiling Check",
-      "Skewed-t DaR95 Fan",
-    ],
-    boundary:
-      "Refusal: Zero LLM arithmetic; every debt ratio and fiscal space metric solves in deterministic code.",
-  },
-  forensics: {
-    title: "Forensics Partition: Mutation Probes -> Stream Scanner -> Dual-Slot Critic",
-    nodes: [
-      "Mutate Signature Byte",
-      "Scan DSML Wire Leak",
-      "Clamp max_tokens=5",
-      "2-Slot Diff Audit",
-    ],
-    boundary:
-      "Refusal: Quarantines any upstream route returning HTTP 200 on tampered signature bytes.",
-  },
-  amirflow: {
-    title: "AmirFlow Partition: 16 kHz Audio -> 10 ms Aligner -> Headless UIA @ref",
-    nodes: [
-      "Raw Bilingual Audio",
-      "10 ms Cohere Align",
-      "IsPassword=true Veto",
-      "Zero-Hijack Inject",
-    ],
-    boundary:
-      "Refusal: Blocks clipboard or buffer injection whenever Windows 11 UIA reports IsPassword=true.",
-  },
-};
+export type SchematicKind = SystemId;
 
 export function PatternSchematicTrigger({
   open,
@@ -82,48 +29,42 @@ export function PatternSchematicTrigger({
   );
 }
 
-export function PatternSchematicPanel({ kind }: { kind: SchematicKind }) {
-  const spec = SCHEMATICS[kind];
-  return (
-    <div className="mt-4 space-y-2.5 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3.5">
-      <div className="font-mono text-[11px] text-[var(--ink-secondary)]">{spec.title}</div>
+function SchematicNodesSvg({ spec }: { spec: SystemSchematicSpec }) {
+  const { variant, nodes } = spec;
+
+  if (variant === "branch") {
+    return (
       <svg
-        viewBox="0 0 640 108"
+        viewBox="0 0 640 128"
         className="w-full overflow-visible rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2"
         role="img"
         aria-label={spec.title}
       >
+        {/* Unbroken Baseline Track */}
         <line
-          x1="145"
-          y1="52"
-          x2="175"
-          y2="52"
+          x1="12"
+          y1="108"
+          x2="628"
+          y2="108"
+          stroke="var(--border-strong)"
+          strokeWidth="1.5"
+          strokeDasharray="3 4"
+        />
+        {/* Branching Flow */}
+        <path
+          d="M 145 50 L 175 50 M 315 50 L 345 50"
           stroke="var(--border-strong)"
           strokeWidth="1.5"
           strokeDasharray="4 3"
         />
-        <line
-          x1="315"
-          y1="52"
-          x2="345"
-          y2="52"
-          stroke="var(--border-strong)"
-          strokeWidth="1.5"
-          strokeDasharray="4 3"
-        />
-        <line
-          x1="485"
-          y1="52"
-          x2="515"
-          y2="52"
-          stroke="var(--signal-crimson)"
-          strokeWidth="1.5"
-        />
-        {spec.nodes.map((label, idx) => {
+        <line x1="485" y1="50" x2="515" y2="50" stroke="var(--signal-crimson)" strokeWidth="1.5" />
+        <path d="M 412 80 L 412 108" stroke="var(--signal-crimson)" strokeWidth="1.25" strokeDasharray="3 3" />
+        <path d="M 582 80 L 582 108" stroke="var(--signal-emerald)" strokeWidth="1.5" />
+        {nodes.map((label, idx) => {
           const x = 10 + idx * 170;
           const isGate = idx === 2;
           return (
-            <g key={label} transform={`translate(${x}, 20)`}>
+            <g key={label} transform={`translate(${x}, 18)`}>
               <rect
                 x="0"
                 y="0"
@@ -141,13 +82,13 @@ export function PatternSchematicPanel({ kind }: { kind: SchematicKind }) {
                 fontSize="10"
                 fontFamily="JetBrains Mono, monospace"
               >
-                {`NODE 0${idx + 1}`}
+                {`GATE 0${idx + 1}`}
               </text>
               <text
                 x="10"
                 y="43"
                 fill="var(--ink-primary)"
-                fontSize="11"
+                fontSize="10.5"
                 fontFamily="Plus Jakarta Sans, sans-serif"
                 fontWeight="600"
               >
@@ -157,6 +98,206 @@ export function PatternSchematicPanel({ kind }: { kind: SchematicKind }) {
           );
         })}
       </svg>
+    );
+  }
+
+  if (variant === "loop") {
+    return (
+      <svg
+        viewBox="0 0 640 128"
+        className="w-full overflow-visible rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2"
+        role="img"
+        aria-label={spec.title}
+      >
+        <line x1="145" y1="48" x2="175" y2="48" stroke="var(--border-strong)" strokeWidth="1.5" />
+        <line x1="315" y1="48" x2="345" y2="48" stroke="var(--border-strong)" strokeWidth="1.5" />
+        <line x1="485" y1="48" x2="515" y2="48" stroke="var(--signal-crimson)" strokeWidth="1.5" />
+        {/* Compounding Feedback Return Arc */}
+        <path
+          d="M 412 80 C 412 114, 78 114, 78 80"
+          fill="none"
+          stroke="var(--accent-primary)"
+          strokeWidth="1.5"
+          strokeDasharray="4 3"
+        />
+        <circle cx="78" cy="83" r="3" fill="var(--accent-primary)" />
+        {nodes.map((label, idx) => {
+          const x = 10 + idx * 170;
+          const isGate = idx === 2;
+          return (
+            <g key={label} transform={`translate(${x}, 16)`}>
+              <rect
+                x="0"
+                y="0"
+                width="135"
+                height="62"
+                rx="8"
+                fill="var(--bg-canvas)"
+                stroke={isGate ? "var(--signal-crimson)" : "var(--border-hairline)"}
+                strokeWidth={isGate ? "1.75" : "1.25"}
+              />
+              <text
+                x="10"
+                y="22"
+                fill={isGate ? "var(--signal-crimson)" : "var(--ink-secondary)"}
+                fontSize="10"
+                fontFamily="JetBrains Mono, monospace"
+              >
+                {`LOOP 0${idx + 1}`}
+              </text>
+              <text
+                x="10"
+                y="43"
+                fill="var(--ink-primary)"
+                fontSize="10.5"
+                fontFamily="Plus Jakarta Sans, sans-serif"
+                fontWeight="600"
+              >
+                {label}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    );
+  }
+
+  if (variant === "cascade") {
+    return (
+      <svg
+        viewBox="0 0 640 132"
+        className="w-full overflow-visible rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2"
+        role="img"
+        aria-label={spec.title}
+      >
+        {nodes.map((label, idx) => {
+          const x = 10 + idx * 165;
+          const y = 8 + idx * 14;
+          const isGate = idx === 2;
+          const nextX = 10 + (idx + 1) * 165;
+          const nextY = 8 + (idx + 1) * 14;
+          return (
+            <g key={label}>
+              {idx < nodes.length - 1 ? (
+                <path
+                  d={`M ${x + 135} ${y + 28} L ${nextX} ${nextY + 28}`}
+                  stroke={idx === 1 ? "var(--signal-crimson)" : "var(--border-strong)"}
+                  strokeWidth="1.5"
+                  strokeDasharray={idx === 1 ? undefined : "4 3"}
+                />
+              ) : null}
+              <g transform={`translate(${x}, ${y})`}>
+                <rect
+                  x="0"
+                  y="0"
+                  width="135"
+                  height="56"
+                  rx="8"
+                  fill="var(--bg-canvas)"
+                  stroke={isGate ? "var(--signal-crimson)" : "var(--border-hairline)"}
+                  strokeWidth={isGate ? "1.75" : "1.25"}
+                />
+                <text
+                  x="10"
+                  y="20"
+                  fill={isGate ? "var(--signal-crimson)" : "var(--ink-secondary)"}
+                  fontSize="10"
+                  fontFamily="JetBrains Mono, monospace"
+                >
+                  {`TIER 0${idx + 1}`}
+                </text>
+                <text
+                  x="10"
+                  y="39"
+                  fill="var(--ink-primary)"
+                  fontSize="10.5"
+                  fontFamily="Plus Jakarta Sans, sans-serif"
+                  fontWeight="600"
+                >
+                  {label}
+                </text>
+              </g>
+            </g>
+          );
+        })}
+      </svg>
+    );
+  }
+
+  // Default "pipeline" schematic
+  return (
+    <svg
+      viewBox="0 0 640 108"
+      className="w-full overflow-visible rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2"
+      role="img"
+      aria-label={spec.title}
+    >
+      <line
+        x1="145"
+        y1="52"
+        x2="175"
+        y2="52"
+        stroke="var(--border-strong)"
+        strokeWidth="1.5"
+        strokeDasharray="4 3"
+      />
+      <line
+        x1="315"
+        y1="52"
+        x2="345"
+        y2="52"
+        stroke="var(--border-strong)"
+        strokeWidth="1.5"
+        strokeDasharray="4 3"
+      />
+      <line x1="485" y1="52" x2="515" y2="52" stroke="var(--signal-crimson)" strokeWidth="1.5" />
+      {nodes.map((label, idx) => {
+        const x = 10 + idx * 170;
+        const isGate = idx === 2;
+        return (
+          <g key={label} transform={`translate(${x}, 20)`}>
+            <rect
+              x="0"
+              y="0"
+              width="135"
+              height="62"
+              rx="8"
+              fill="var(--bg-canvas)"
+              stroke={isGate ? "var(--signal-crimson)" : "var(--border-hairline)"}
+              strokeWidth={isGate ? "1.75" : "1.25"}
+            />
+            <text
+              x="10"
+              y="22"
+              fill={isGate ? "var(--signal-crimson)" : "var(--ink-secondary)"}
+              fontSize="10"
+              fontFamily="JetBrains Mono, monospace"
+            >
+              {`NODE 0${idx + 1}`}
+            </text>
+            <text
+              x="10"
+              y="43"
+              fill="var(--ink-primary)"
+              fontSize="11"
+              fontFamily="Plus Jakarta Sans, sans-serif"
+              fontWeight="600"
+            >
+              {label}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+export function PatternSchematicPanel({ kind }: { kind: SchematicKind }) {
+  const spec = SYSTEM_BY_ID[kind].schematic;
+  return (
+    <div className="mt-4 space-y-2.5 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3.5">
+      <div className="font-mono text-[11px] text-[var(--ink-secondary)]">{spec.title}</div>
+      <SchematicNodesSvg spec={spec} />
       <p className="m-0 font-mono text-[11px] text-[var(--ink-secondary)]">{spec.boundary}</p>
     </div>
   );

@@ -22,11 +22,10 @@ interface FloatingDockProps {
   onJumpSection: (id: string) => void;
 }
 
-const JUMP_ITEMS: readonly [string, string, string][] = [
-  ["01", "work-cupelx", "Jump to CupelX"],
-  ["02", "work-mansoub", "Jump to Mansoub"],
-  ["03", "work-forensics", "Jump to API-Forensics"],
-  ["04", "work-amirflow", "Jump to AmirFlow"],
+const SECTION_PILLS: readonly { id: string; label: string; aria: string }[] = [
+  { id: "work-section", label: "Work", aria: "Jump to Selected Work" },
+  { id: "systems-index", label: "Index", aria: "Jump to Systems and Research Index" },
+  { id: "craft", label: "Craft", aria: "Jump to Craft and Explorations" },
 ];
 
 export function FloatingDock({
@@ -57,8 +56,8 @@ export function FloatingDock({
   const scaleForIdx = (idx: number) => {
     if (hoveredIdx === null) return "scale(1)";
     const dist = Math.abs(hoveredIdx - idx);
-    if (dist === 0) return "scale(1.1) translateY(-2px)";
-    if (dist === 1) return "scale(1.04) translateY(-1px)";
+    if (dist === 0) return "scale(1.08) translateY(-2px)";
+    if (dist === 1) return "scale(1.03) translateY(-1px)";
     return "scale(1)";
   };
 
@@ -69,32 +68,32 @@ export function FloatingDock({
       aria-label="Gallery quick dock"
       aria-hidden={hidden}
       onMouseLeave={() => setHoveredIdx(null)}
-      className={`fixed bottom-3 left-1/2 z-40 max-w-[calc(100vw-16px)] -translate-x-1/2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 p-1.5 shadow-lg backdrop-blur-md transition-[opacity,transform] duration-200 ease-[var(--spring-ease)] ${
+      className={`fixed bottom-3 left-1/2 z-40 max-w-[calc(100vw-16px)] -translate-x-1/2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 p-1 shadow-lg backdrop-blur-md transition-[opacity,transform] duration-200 ease-[var(--spring-ease)] sm:p-1.5 ${
         hidden ? "pointer-events-none translate-y-3 opacity-0" : "pointer-events-auto translate-y-0 opacity-100"
       }`}
     >
       <div className="flex items-center gap-1 sm:gap-1.5">
-        <div className="flex items-center gap-1">
-          {JUMP_ITEMS.map(([num, target, label], idx) => {
-            const isActive = viewMode === "human" && activeSection === target;
+        <div className="flex items-center gap-0.5 sm:gap-1">
+          {SECTION_PILLS.map((sec, idx) => {
+            const isActive = viewMode === "human" && activeSection === sec.id;
             return (
               <button
-                key={num}
+                key={sec.id}
                 type="button"
                 onMouseEnter={() => setHoveredIdx(idx)}
                 style={{ transform: scaleForIdx(idx) }}
                 onClick={() => {
                   playMechanicalTick("click", soundEnabled);
-                  onJumpSection(target);
+                  onJumpSection(sec.id);
                 }}
-                className={`inline-flex h-[36px] w-[32px] items-center justify-center rounded-full border font-mono text-[11px] font-semibold transition-all duration-200 ease-[var(--spring-ease)] sm:h-[38px] sm:w-[38px] sm:text-xs ${
+                className={`inline-flex h-[34px] items-center justify-center rounded-full border px-2 font-mono text-[11px] font-semibold transition-all duration-200 ease-[var(--spring-ease)] sm:h-[38px] sm:px-3 sm:text-xs ${
                   isActive
                     ? "border-[var(--control-active-bg)] bg-[var(--control-active-bg)] text-[var(--control-active-ink)]"
                     : "border-transparent bg-[var(--bg-well)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
                 }`}
-                aria-label={label}
+                aria-label={sec.aria}
               >
-                {num}
+                {sec.label}
               </button>
             );
           })}
@@ -102,18 +101,18 @@ export function FloatingDock({
 
         <span aria-hidden="true" className="mx-0.5 h-5 w-[1px] bg-[var(--border-hairline)]" />
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5 sm:gap-1">
           <button
             type="button"
-            onMouseEnter={() => setHoveredIdx(4)}
-            style={{ transform: scaleForIdx(4) }}
+            onMouseEnter={() => setHoveredIdx(3)}
+            style={{ transform: scaleForIdx(3) }}
             onClick={() => {
               playMechanicalTick("click", soundEnabled);
               onOpenPalette();
             }}
             aria-label="Open command palette (Ctrl+K)"
             title="Command palette (Ctrl+K)"
-            className="inline-flex h-[36px] min-w-[32px] items-center justify-center gap-1 rounded-full border border-transparent bg-[var(--bg-well)] px-2 font-mono text-[11px] font-medium text-[var(--ink-primary)] transition-all duration-200 ease-[var(--spring-ease)] hover:border-[var(--border-strong)] sm:h-[38px] sm:px-3 sm:text-xs"
+            className="inline-flex h-[34px] w-[30px] items-center justify-center gap-1 rounded-full border border-transparent bg-[var(--bg-well)] font-mono text-[11px] font-medium text-[var(--ink-primary)] transition-all duration-200 ease-[var(--spring-ease)] hover:border-[var(--border-strong)] sm:h-[38px] sm:w-auto sm:px-3 sm:text-xs"
           >
             <IconCommand className="h-4 w-4" />
             <span className="hidden sm:inline">K</span>
@@ -122,15 +121,15 @@ export function FloatingDock({
           <button
             type="button"
             aria-pressed={viewMode === "markdown"}
-            onMouseEnter={() => setHoveredIdx(5)}
-            style={{ transform: scaleForIdx(5) }}
+            onMouseEnter={() => setHoveredIdx(4)}
+            style={{ transform: scaleForIdx(4) }}
             onClick={() => {
               playMechanicalTick("snap", soundEnabled);
               onToggleViewMode();
             }}
             aria-label={viewMode === "markdown" ? "Switch to Gallery view" : "Switch to Agent .md"}
             title={viewMode === "markdown" ? "Gallery" : "Agent .md"}
-            className={`inline-flex h-[36px] w-[32px] items-center justify-center rounded-full border transition-all duration-200 ease-[var(--spring-ease)] sm:h-[38px] sm:w-[38px] ${
+            className={`inline-flex h-[34px] w-[30px] items-center justify-center rounded-full border transition-all duration-200 ease-[var(--spring-ease)] sm:h-[38px] sm:w-[38px] ${
               viewMode === "markdown"
                 ? "border-[var(--control-active-bg)] bg-[var(--control-active-bg)] text-[var(--control-active-ink)]"
                 : "border-transparent bg-[var(--bg-well)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
@@ -142,15 +141,15 @@ export function FloatingDock({
           <button
             type="button"
             aria-pressed={theme === "dark"}
-            onMouseEnter={() => setHoveredIdx(6)}
-            style={{ transform: scaleForIdx(6) }}
+            onMouseEnter={() => setHoveredIdx(5)}
+            style={{ transform: scaleForIdx(5) }}
             onClick={() => {
               playMechanicalTick("click", soundEnabled);
               onToggleTheme();
             }}
             aria-label={theme === "dark" ? "Switch to Light mode" : "Switch to Dark mode"}
             title={theme === "dark" ? "Light mode" : "Dark mode"}
-            className="inline-flex h-[36px] w-[32px] items-center justify-center rounded-full border border-transparent bg-[var(--bg-well)] text-[var(--ink-primary)] transition-all duration-200 ease-[var(--spring-ease)] hover:border-[var(--border-strong)] sm:h-[38px] sm:w-[38px]"
+            className="inline-flex h-[34px] w-[30px] items-center justify-center rounded-full border border-transparent bg-[var(--bg-well)] text-[var(--ink-primary)] transition-all duration-200 ease-[var(--spring-ease)] hover:border-[var(--border-strong)] sm:h-[38px] sm:w-[38px]"
           >
             {theme === "dark" ? <IconSun className="h-4 w-4" /> : <IconMoon className="h-4 w-4" />}
           </button>
@@ -158,12 +157,12 @@ export function FloatingDock({
           <button
             type="button"
             aria-pressed={soundEnabled}
-            onMouseEnter={() => setHoveredIdx(7)}
-            style={{ transform: scaleForIdx(7) }}
+            onMouseEnter={() => setHoveredIdx(6)}
+            style={{ transform: scaleForIdx(6) }}
             onClick={() => onToggleSound()}
             aria-label={soundEnabled ? "Mute sound effects" : "Enable sound effects"}
             title={soundEnabled ? "Sound on" : "Sound off"}
-            className={`inline-flex h-[36px] w-[32px] items-center justify-center rounded-full border transition-all duration-200 ease-[var(--spring-ease)] sm:h-[38px] sm:w-[38px] ${
+            className={`inline-flex h-[34px] w-[30px] items-center justify-center rounded-full border transition-all duration-200 ease-[var(--spring-ease)] sm:h-[38px] sm:w-[38px] ${
               soundEnabled
                 ? "border-[var(--control-active-bg)] bg-[var(--control-active-bg)] text-[var(--control-active-ink)]"
                 : "border-transparent bg-[var(--bg-well)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"

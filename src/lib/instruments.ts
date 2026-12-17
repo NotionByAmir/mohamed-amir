@@ -844,3 +844,204 @@ export function evaluateAmirFlowStep(
       : "VERIFIED (21 ms UIA check): @ref:edit_04 writable, 0 mouse hijack, text injected cleanly.",
   };
 }
+
+// ============================================================================
+// Instrument 03 (Bento): Market Microstructure & Asset-DNA
+// ============================================================================
+
+export type QuantRegime = "pocket" | "sweep" | "veto";
+
+export const QUANT_VERIFIED_METRICS = {
+  timeframes: 7,
+  timeframeRange: "1m..1wk",
+  assetProfiles: 51,
+  l2TapeTicks: 15000,
+  historicalBars: 65040,
+  bayesianWeights: 30,
+  macroAssets: 16,
+  macroSources: 206,
+  walkForwardSplit: "60/40",
+  purgeGapBars: 3,
+  autopsyHorizons: 3,
+} as const;
+
+export interface QuantMicrostructureState {
+  regime: QuantRegime;
+  pointerRatio: number;
+  liquidityBins: number[];
+  micropricePath: number[];
+  orderImbalancePct: number;
+  flowToxicityPct: number;
+  vetoActive: boolean;
+  statusLabel: string;
+}
+
+export function evaluateQuantMicrostructure(
+  regime: QuantRegime,
+  pointerRatio: number,
+): QuantMicrostructureState {
+  const ratio = Math.max(0, Math.min(1, Number.isFinite(pointerRatio) ? pointerRatio : 0.5));
+  const focalBin = 2 + ratio * 9;
+
+  const liquidityBins = Array.from({ length: 14 }, (_, idx) => {
+    const dist = Math.abs(idx - focalBin);
+    const pocketPeak = Math.exp(-(dist * dist) / 4.2);
+    const secondaryNode = Math.exp(-Math.pow(idx - (11 - focalBin * 0.4), 2) / 5.5) * 0.52;
+    const base =
+      regime === "pocket"
+        ? 0.22 + pocketPeak * 0.72 + secondaryNode * 0.3
+        : regime === "sweep"
+          ? 0.16 + pocketPeak * 0.46 + (idx > focalBin ? 0.28 : 0.08)
+          : 0.12 + pocketPeak * 0.24 + (idx % 3 === 0 ? 0.12 : 0.04);
+    return Number(Math.max(0.08, Math.min(0.98, base)).toFixed(3));
+  });
+
+  const micropricePath = Array.from({ length: 11 }, (_, idx) => {
+    const t = idx / 10;
+    const drift =
+      regime === "pocket"
+        ? Math.sin(t * Math.PI * 2 + ratio * 2.2) * 0.14
+        : regime === "sweep"
+          ? (t - 0.5) * 0.48 + Math.sin(t * 7 + ratio * 3.1) * 0.08
+          : Math.sin(t * 14 + ratio * 4) * 0.28;
+    const level = 0.5 + (ratio - 0.5) * 0.26 + drift;
+    return Number(Math.max(0.12, Math.min(0.88, level)).toFixed(3));
+  });
+
+  const orderImbalancePct =
+    regime === "pocket"
+      ? Number(((ratio - 0.45) * 28).toFixed(1))
+      : regime === "sweep"
+        ? Number((24 + ratio * 38).toFixed(1))
+        : Number((-34 - ratio * 22).toFixed(1));
+
+  const flowToxicityPct =
+    regime === "veto"
+      ? Number((78 + ratio * 16).toFixed(1))
+      : regime === "sweep"
+        ? Number((41 + ratio * 19).toFixed(1))
+        : Number((18 + ratio * 14).toFixed(1));
+
+  const vetoActive = regime === "veto" || flowToxicityPct >= 75;
+  const statusLabel =
+    regime === "veto"
+      ? "Toxicity Hold"
+      : regime === "sweep"
+        ? "Order Flow Lift"
+        : "Balanced Pocket";
+
+  return {
+    regime,
+    pointerRatio: Number(ratio.toFixed(3)),
+    liquidityBins,
+    micropricePath,
+    orderImbalancePct,
+    flowToxicityPct,
+    vetoActive,
+    statusLabel,
+  };
+}
+
+// ============================================================================
+// Instrument 04 (Bento): Auto-Forge & Sovereign Agent OS
+// ============================================================================
+
+export type ForgeScenario = "verified" | "breach";
+
+export const FORGE_VERIFIED_METRICS = {
+  rustLoc: 17275,
+  twinGates: 8,
+  criticSlots: 2,
+  governanceInvariant: "A recorded statement does not itself authorize execution.",
+} as const;
+
+export interface ForgeGateNode {
+  id: "worktree" | "critic" | "twin";
+  label: string;
+  passed: boolean;
+}
+
+export interface ForgeGateState {
+  scenario: ForgeScenario;
+  quarantined: boolean;
+  mainStatus: "Sealed to main" | "Main untouched";
+  verdictCode: "SEALED_TO_MAIN" | "QUARANTINED_OFF_MAIN";
+  gates: readonly ForgeGateNode[];
+}
+
+export function evaluateForgeGate(scenario: ForgeScenario): ForgeGateState {
+  const quarantined = scenario === "breach";
+  return {
+    scenario,
+    quarantined,
+    mainStatus: quarantined ? "Main untouched" : "Sealed to main",
+    verdictCode: quarantined ? "QUARANTINED_OFF_MAIN" : "SEALED_TO_MAIN",
+    gates: [
+      { id: "worktree", label: "Worktree", passed: true },
+      { id: "critic", label: "Cross-Critic", passed: !quarantined },
+      { id: "twin", label: "8-Gate Twin", passed: !quarantined },
+    ],
+  };
+}
+
+// ============================================================================
+// Instrument 05 (Bento): Motion & Voice-Diff Studio
+// ============================================================================
+
+export type StudioMode = "voice" | "cinema";
+
+export const STUDIO_VERIFIED_METRICS = {
+  fps: 60,
+  audioKhz: 48,
+  voiceRules: 153,
+  humanDiffs: 66,
+  visualRules: 178,
+  designAudits: 150,
+} as const;
+
+export interface StudioTimelineState {
+  mode: StudioMode;
+  frameRatio: number;
+  frameNumber: number;
+  timecode: string;
+  voiceRulesCount: number;
+  visualRulesCount: number;
+  pulseHeights: number[];
+  criticAligned: boolean;
+  activePassLabel: string;
+}
+
+export function evaluateStudioTimeline(
+  frameRatio: number,
+  mode: StudioMode,
+): StudioTimelineState {
+  const clamped = Math.max(0, Math.min(1, Number.isFinite(frameRatio) ? frameRatio : 0.65));
+  const frameNumber = Math.max(1, Math.min(240, Math.round(1 + clamped * 239)));
+  const sec = Math.floor(frameNumber / 60);
+  const rem = frameNumber % 60;
+  const timecode = `00:0${sec}:${String(rem).padStart(2, "0")}`;
+
+  const pulseHeights = Array.from({ length: 12 }, (_, idx) => {
+    const t = idx / 11;
+    const raw =
+      mode === "voice"
+        ? 0.28 + Math.abs(Math.sin(t * 9 + clamped * 4.2)) * 0.64
+        : 0.22 + Math.sin(t * Math.PI) * (0.45 + 0.25 * Math.cos(t * 6 - clamped * 3.2));
+    return Number(Math.max(0.14, Math.min(0.95, raw)).toFixed(3));
+  });
+
+  const criticAligned = mode === "cinema" || clamped >= 0.42;
+  const activePassLabel = mode === "cinema" ? "Cinema Frame" : "Voice Rhythm";
+
+  return {
+    mode,
+    frameRatio: Number(clamped.toFixed(3)),
+    frameNumber,
+    timecode,
+    voiceRulesCount: STUDIO_VERIFIED_METRICS.voiceRules,
+    visualRulesCount: STUDIO_VERIFIED_METRICS.visualRules,
+    pulseHeights,
+    criticAligned,
+    activePassLabel,
+  };
+}
